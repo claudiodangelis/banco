@@ -674,6 +674,7 @@ fn render_sidebar(root: &Path) -> String {
     let mut out = format!(
         r#"<div class="sb-head">
   <a class="sb-project" href="/" title="Dashboard"><img src="/favicon.svg" alt=""><span>{project}</span></a>
+  <button class="icon-btn" onclick="bancoCollapseTree()" title="Collapse all folders" aria-label="Collapse all folders">{COLLAPSE_SVG}</button>
   <button class="icon-btn" onclick="bancoShowConfig()" title="Configuration" aria-label="Configuration">{GEAR_SVG}</button>
   <button class="icon-btn theme-toggle" onclick="bancoToggleTheme()" title="Toggle theme" aria-label="Toggle theme"></button>
   <button class="icon-btn" onclick="bancoToggleSidebar()" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebar">{PANEL_SVG}</button>
@@ -689,6 +690,9 @@ fn render_sidebar(root: &Path) -> String {
     out.push_str("</div>");
     out
 }
+
+/// Collapse-all icon (two chevrons pointing at each other) for the tree.
+const COLLAPSE_SVG: &str = r#"<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5,2.5 8,6 11.5,2.5"/><polyline points="4.5,13.5 8,10 11.5,13.5"/></svg>"#;
 
 /// Gear icon for the configuration button.
 const GEAR_SVG: &str = r#"<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>"#;
@@ -1434,6 +1438,15 @@ document.getElementById("cfg-dialog").addEventListener("click", function (e) {{
     var id = d.getAttribute("data-tree");
     if (Object.prototype.hasOwnProperty.call(state, id)) d.open = !!state[id];
   }});
+  // Collapse every folder in the tree and remember it.
+  window.bancoCollapseTree = function () {{
+    sb.querySelectorAll("details[data-tree]").forEach(function (d) {{
+      d.open = false;
+      state[d.getAttribute("data-tree")] = false;
+    }});
+    try {{ localStorage.setItem(KEY, JSON.stringify(state)); }} catch (e) {{}}
+    scroller.scrollTop = 0;
+  }};
   // Persist on user clicks only, so auto-expanding the active path isn't saved.
   sb.addEventListener("click", function (e) {{
     var s = e.target.closest("summary");

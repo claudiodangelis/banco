@@ -25,8 +25,9 @@ banco serve --bind 0.0.0.0 --port 8080 --no-open
 
 Every page has a sidebar on the left with:
 
-- **Project header** — the project name (a link back to the dashboard), plus buttons to open the
-  [configuration](#configuration), toggle the theme, and hide the sidebar.
+- **Project header** — the project name (a link back to the dashboard), plus buttons to collapse
+  every folder in the tree, open the [configuration](#configuration), toggle the theme, and hide
+  the sidebar.
 - **Search field** — submits to the [search](#search) page.
 - **Module tree** — every module (`repos`, `tasks`, `notes`, `bookmarks`), then each provider
   that implements it, then its items, with counts at every level. Tasks are grouped by project
