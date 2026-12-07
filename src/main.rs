@@ -4,6 +4,7 @@ mod context;
 mod module;
 mod provider;
 mod providers;
+mod search;
 mod serve;
 mod skills;
 mod state;
@@ -586,6 +587,25 @@ fn run() -> anyhow::Result<()> {
             let browse_config = provider_browse.get(selected_provider)
                 .or(project_config.browse.as_ref());
             open_browser(url, browse_config)?;
+        }
+        Commands::Search { query, module, provider, json, pretty } => {
+            let filters = search::Filters { modules: module, providers: provider };
+            search::validate(&root, &filters)?;
+            let result = search::search(&root, &query, &filters)?;
+            if pretty {
+                println!("{}", serde_json::to_string_pretty(&result)?);
+            } else if json {
+                println!("{}", serde_json::to_string(&result)?);
+            } else if result.hits.is_empty() {
+                println!("No matches.");
+            } else {
+                for h in &result.hits {
+                    println!("{} · {}  {}  {}", h.provider, h.module, h.title, h.path);
+                    if !h.snippet.is_empty() {
+                        println!("    {}", h.snippet);
+                    }
+                }
+            }
         }
         Commands::Serve { port, bind, no_open } => {
             serve::serve(&root, &bind, port, !no_open)?;

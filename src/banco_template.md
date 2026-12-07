@@ -200,6 +200,18 @@ banco sync github --pattern "myorg/frontend"  # sync only projects matching rege
 
 Use `--module` and `--pattern` together to narrow a sync to exactly the data you need.
 
+### `banco search <query>`
+
+Searches notes and tasks (by file name and content) and repos (by name). Use it
+to find items instead of reading files by hand. Filter with `-m` (modules:
+`notes`, `tasks`, `repos`) and `-p` (providers, by name or alias); both take
+comma-separated lists.
+
+```sh
+banco search "login bug" --json                  # JSON: hits plus counts per module and provider
+banco search "login bug" -m tasks -p github --json
+```
+
 ---
 
 ## Directory structure

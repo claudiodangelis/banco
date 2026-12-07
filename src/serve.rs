@@ -319,182 +319,98 @@ fn safe_repo_path(root: &Path, rel: &str) -> Option<PathBuf> {
 
 // ── search ───────────────────────────────────────────────────────────────────
 
-/// The module root directories whose `.md` files are searchable, mapped to the
-/// module name used for display. Bookmarks are excluded — they aren't standalone
-/// markdown documents. Repos are searched separately by directory name.
-const SEARCHABLE: &[(&str, &str)] = &[("notes", "notes"), ("tasks", "tasks")];
-
-struct SearchHit {
-    rel: String,
-    title: String,
-    module: String,
-    provider: String,
-    snippet: String,
-    /// `"doc"` for markdown files (linked via `/item`), `"repo"` for repositories
-    /// (linked via `/log`).
-    kind: &'static str,
-}
-
+/// `/api/search?q=…&module=a,b&provider=c`: thin wrapper over [`crate::search`].
 fn handle_search(root: &Path, query: &str) -> Result<String, u16> {
     let q = query_param(query, "q").unwrap_or_default();
-    let q = q.trim();
-    if q.is_empty() {
-        return Ok("[]".to_string());
-    }
-    let needle = q.to_lowercase();
-
-    let mut hits = Vec::new();
-    let root_canon = root.canonicalize().map_err(|_| 500u16)?;
-
-    for (dir, module) in SEARCHABLE {
-        let base = root.join(dir);
-        if !base.exists() {
-            continue;
-        }
-        for entry in walkdir::WalkDir::new(&base).into_iter().filter_map(|e| e.ok()) {
-            let path = entry.path();
-            if !path.is_file() || path.extension().map_or(true, |e| e != "md") {
-                continue;
-            }
-            let content = match std::fs::read_to_string(path) {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
-            let title = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            let (_, body) = crate::providers::frontmatter::parse(&content);
-
-            let title_match = title.to_lowercase().contains(&needle);
-            let body_lower = body.to_lowercase();
-            let body_pos = body_lower.find(&needle);
-            if !title_match && body_pos.is_none() {
-                continue;
-            }
-
-            let rel = match path.strip_prefix(&root_canon).ok().or_else(|| path.strip_prefix(root).ok()) {
-                Some(r) => r.to_string_lossy().replace('\\', "/"),
-                None => continue,
-            };
-            // Provider is the first path segment under the module dir
-            // (notes/local/… → local, tasks/github/owner/… → github).
-            let provider = rel
-                .strip_prefix(&format!("{dir}/"))
-                .and_then(|r| r.split('/').next())
-                .unwrap_or("")
-                .to_string();
-
-            hits.push(SearchHit {
-                rel,
-                title,
-                module: module.to_string(),
-                provider,
-                snippet: make_snippet(&body, body_pos, &needle),
-                kind: "doc",
-            });
-        }
-    }
-
-    // Repos are directories, not documents: match on the repo name only.
-    let repos_base = root.join("repos");
-    if repos_base.exists() {
-        for provider_entry in std::fs::read_dir(&repos_base).into_iter().flatten().filter_map(|e| e.ok()) {
-            let provider_path = provider_entry.path();
-            if !provider_path.is_dir() {
-                continue;
-            }
-            let provider = provider_path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            // Discover working copies at any depth: flat providers nest one level
-            // (`repos/github/<repo>`), Gerrit nests by project path
-            // (`repos/gerrit/<owner>/<repo>`).
-            for repo_path in crate::providers::git::discover_repos(&provider_path) {
-                let name = repo_path
-                    .strip_prefix(&provider_path)
-                    .unwrap_or(&repo_path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                if !name.to_lowercase().contains(&needle) {
-                    continue;
-                }
-                hits.push(SearchHit {
-                    rel: format!("repos/{provider}/{name}"),
-                    title: name,
-                    module: "repos".to_string(),
-                    provider: provider.clone(),
-                    snippet: String::new(),
-                    kind: "repo",
-                });
-            }
-        }
-    }
-
-    hits.sort_by(|a, b| a.provider.cmp(&b.provider).then(a.module.cmp(&b.module)).then(a.title.cmp(&b.title)));
-
-    let items: Vec<String> = hits
-        .iter()
-        .map(|h| {
-            format!(
-                "{{\"path\":{},\"title\":{},\"module\":{},\"provider\":{},\"snippet\":{},\"kind\":{}}}",
-                json_str(&h.rel),
-                json_str(&h.title),
-                json_str(&h.module),
-                json_str(&h.provider),
-                json_str(&h.snippet),
-                json_str(h.kind),
-            )
-        })
-        .collect();
-    Ok(format!("[{}]", items.join(",")))
-}
-
-/// A short excerpt around the first body match (or the document start when the
-/// hit was title-only). Whitespace is collapsed so the snippet stays one line.
-fn make_snippet(body: &str, pos: Option<usize>, needle: &str) -> String {
-    let flat: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
-    if flat.is_empty() {
-        return String::new();
-    }
-    let flat_lower = flat.to_lowercase();
-    let at = pos.and(flat_lower.find(needle)).unwrap_or(0);
-
-    let start = flat[..at].char_indices().rev().nth(40).map(|(i, _)| i).unwrap_or(0);
-    let end = flat[at..]
-        .char_indices()
-        .nth(120)
-        .map(|(i, _)| at + i)
-        .unwrap_or(flat.len());
-
-    let mut s = String::new();
-    if start > 0 {
-        s.push('…');
-    }
-    s.push_str(flat[start..end].trim());
-    if end < flat.len() {
-        s.push('…');
-    }
-    s
+    let list = |key: &str| -> Vec<String> {
+        query_param(query, key)
+            .unwrap_or_default()
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+    let filters = crate::search::Filters { modules: list("module"), providers: list("provider") };
+    crate::search::validate(root, &filters).map_err(|_| 400u16)?;
+    let result = crate::search::search(root, &q, &filters).map_err(|_| 500u16)?;
+    serde_json::to_string(&result).map_err(|_| 500u16)
 }
 
 fn render_search_page(root: &Path) -> String {
     let inner = r#"<h1>Search</h1>
 <input id="q" class="search-input" type="search" placeholder="Search notes, tasks, and repos…" autofocus autocomplete="off">
+<div id="filters"></div>
 <div id="results"></div>
 <script>
 const input = document.getElementById("q");
+const filtersEl = document.getElementById("filters");
 const results = document.getElementById("results");
 let timer = null;
+
+// Active filters per kind; an empty set means "all".
+const active = { module: new Set(), provider: new Set() };
+// Every option per kind, as last reported by the server.
+let options = { module: [], provider: [] };
 
 function esc(s) {
   return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 }
 
-async function run() {
+function isOn(kind, name) {
+  return active[kind].size === 0 || active[kind].has(name);
+}
+
+function toggle(kind, name) {
+  const set = active[kind];
+  if (set.size === 0) {
+    // Everything was on: turn just this one off.
+    options[kind].filter(o => o !== name).forEach(o => set.add(o));
+  } else if (set.has(name)) {
+    if (set.size === 1) return; // keep at least one option on
+    set.delete(name);
+  } else {
+    set.add(name);
+    if (options[kind].every(o => set.has(o))) set.clear();
+  }
+  run();
+}
+
+function params() {
+  const p = [];
   const q = input.value.trim();
-  history.replaceState(null, "", q ? "/search?q=" + encodeURIComponent(q) : "/search");
-  if (!q) { results.innerHTML = ""; return; }
+  if (q) p.push("q=" + encodeURIComponent(q));
+  for (const kind of ["module", "provider"]) {
+    if (active[kind].size) p.push(kind + "=" + [...active[kind]].map(encodeURIComponent).join(","));
+  }
+  return p.join("&");
+}
+
+function renderFilters(counts) {
+  options = { module: Object.keys(counts.modules), provider: Object.keys(counts.providers) };
+  const row = (kind, label, map) => '<div class="filter-row"><span class="filter-label">' + label + '</span>' +
+    Object.entries(map).map(([name, n]) =>
+      '<button type="button" class="fchip' + (isOn(kind, name) ? ' on' : '') + (n ? '' : ' empty') +
+      '" data-kind="' + kind + '" data-name="' + esc(name) + '">' + esc(name) +
+      ' <span class="count">' + n + '</span></button>').join("") + '</div>';
+  filtersEl.innerHTML = row("module", "Modules", counts.modules) + row("provider", "Providers", counts.providers);
+}
+
+filtersEl.addEventListener("click", e => {
+  const chip = e.target.closest(".fchip");
+  if (chip) toggle(chip.dataset.kind, chip.dataset.name);
+});
+
+async function run() {
+  const qs = params();
+  history.replaceState(null, "", qs ? "/search?" + qs : "/search");
   try {
-    const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-    const hits = await r.json();
-    if (!hits.length) { results.innerHTML = '<p class="muted">No matches.</p>'; return; }
-    results.innerHTML = hits.map(h => {
+    const r = await fetch("/api/search?" + qs);
+    if (!r.ok) throw new Error(r.status);
+    const res = await r.json();
+    renderFilters(res.counts);
+    if (!input.value.trim()) { results.innerHTML = ""; return; }
+    if (!res.hits.length) { results.innerHTML = '<p class="muted">No matches.</p>'; return; }
+    results.innerHTML = res.hits.map(h => {
       const route = h.kind === "repo" ? "/log?path=" : "/item?path=";
       const snippet = h.snippet ? '<div class="snippet">' + esc(h.snippet) + '</div>' : '';
       return '<div class="hit"><a href="' + route + encodeURIComponent(h.path) + '">' +
@@ -508,8 +424,12 @@ async function run() {
 
 input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 150); });
 
-const initial = new URLSearchParams(location.search).get("q");
-if (initial) { input.value = initial; run(); }
+const initial = new URLSearchParams(location.search);
+input.value = initial.get("q") || "";
+for (const kind of ["module", "provider"]) {
+  (initial.get(kind) || "").split(",").filter(Boolean).forEach(v => active[kind].add(v));
+}
+run();
 </script>"#;
     page(root, "Search", inner)
 }
@@ -1227,11 +1147,6 @@ fn esc(s: &str) -> String {
     out
 }
 
-/// A JSON-encoded string literal (with surrounding quotes), for hand-built JSON.
-fn json_str(s: &str) -> String {
-    serde_json::Value::String(s.to_string()).to_string()
-}
-
 // ── HTML shell / responses ─────────────────────────────────────────────────
 
 fn page(root: &Path, title: &str, body: &str) -> String {
@@ -1409,6 +1324,14 @@ li a:hover {{ color: var(--accent); border-color: var(--accent); }}
 .nav:hover {{ text-decoration: underline; }}
 .search-input {{ width: 100%; background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; font-size: 1rem; margin: .5rem 0 1.5rem; }}
 .search-input:focus {{ outline: none; border-color: var(--accent); }}
+#filters {{ margin: -1rem 0 1.5rem; }}
+.filter-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .35rem 0; }}
+.filter-label {{ color: var(--muted); font-size: .8rem; width: 5.5rem; }}
+.fchip {{ background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: .15rem .65rem; font-size: .8rem; cursor: pointer; }}
+.fchip:hover {{ border-color: var(--accent); }}
+.fchip.on {{ color: var(--fg); border-color: var(--accent); }}
+.fchip.empty {{ opacity: .55; }}
+.fchip .count {{ color: var(--muted); margin-left: .15rem; }}
 .hit {{ padding: .6rem 0; border-bottom: 1px solid var(--border); }}
 .hit > a {{ color: var(--fg); text-decoration: none; font-weight: 600; }}
 .hit > a:hover {{ color: var(--accent); }}

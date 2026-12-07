@@ -46,7 +46,7 @@ pub enum Commands {
         /// Provider name or alias to sync (syncs all if omitted)
         provider: Option<String>,
         /// Limit sync to a specific module: tasks or repos
-        #[arg(long)]
+        #[arg(long, short)]
         module: Option<String>,
         /// Only sync projects whose path matches this regex
         #[arg(long)]
@@ -62,6 +62,23 @@ pub enum Commands {
     Completions {
         /// Shell to generate completions for
         shell: Shell,
+    },
+    /// Search notes, tasks, and repos
+    Search {
+        /// Text to search for (case-insensitive)
+        query: String,
+        /// Only search these modules: notes, tasks, repos (comma-separated or repeated)
+        #[arg(long, short, value_delimiter = ',')]
+        module: Vec<String>,
+        /// Only search these providers, by name or alias (comma-separated or repeated)
+        #[arg(long, short, value_delimiter = ',')]
+        provider: Vec<String>,
+        /// Output JSON (intended for agents)
+        #[arg(long)]
+        json: bool,
+        /// Pretty-print the JSON output (implies --json)
+        #[arg(long)]
+        pretty: bool,
     },
     /// Browse bookmarks with a fuzzy finder and open in the default browser
     Browse,

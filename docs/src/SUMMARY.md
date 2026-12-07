@@ -33,6 +33,7 @@
 - [context](commands/context.md)
 - [provider](commands/provider.md)
 - [sync](commands/sync.md)
+- [search](commands/search.md)
 - [browse](commands/browse.md)
 - [serve](commands/serve.md)
 - [check](commands/check.md)

@@ -89,10 +89,21 @@ when the history is truncated.
 ## Search
 
 The sidebar search field (or pressing `/` from any page) opens a full-text search over `notes` and
-`tasks`, plus repositories matched by name. Document matches are ranked and show a short snippet
-around the first hit and link to the file view; repo matches link to the [git history](#git-history).
+`tasks`, plus repositories matched by name. It uses the same search as [`banco search`](search.md).
+Document matches show a short snippet around the first hit and link to the file view; repo
+matches link to the [git history](#git-history).
 
-The search is also available as a JSON endpoint at `/api/search?q=<query>`.
+Below the search box, two rows of filter chips list every module and provider with its number of
+hits. Click a chip to turn it off or back on; at least one chip per row stays on. Each row's
+counts take the other row's filters into account, so a turned-off module still shows how many
+hits it has. The query and filters are kept in the URL
+(`/search?q=bug&module=tasks,notes&provider=github`), so reloading or bookmarking the page keeps
+them.
+
+The search is also available as a JSON endpoint at
+`/api/search?q=<query>&module=<names>&provider=<names>`, where `module` and `provider` are
+optional comma-separated lists. It returns the same JSON as `banco search --json`; an unknown
+module or provider returns `400`.
 
 ## Keyboard shortcuts
 
