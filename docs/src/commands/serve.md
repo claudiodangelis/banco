@@ -21,6 +21,32 @@ until you stop it with `Ctrl+C`.
 banco serve --bind 0.0.0.0 --port 8080 --no-open
 ```
 
+## Sidebar
+
+Every page has a sidebar on the left with:
+
+- **Project header** — the project name (a link back to the dashboard), plus buttons to open the
+  [configuration](#configuration), toggle the theme, and hide the sidebar.
+- **Search field** — submits to the [search](#search) page.
+- **Module tree** — every module (`repos`, `tasks`, `notes`, `bookmarks`), then each provider
+  that implements it, then its items, with counts at every level. Tasks are grouped by project
+  for remote providers and by status otherwise (done/closed groups start collapsed); notes are
+  grouped by label and bookmarks by group file. Paused providers (`enabled: false`) are flagged.
+
+The tree remembers which nodes are open, highlights the current page, and keeps its scroll
+position across navigation. Drag the sidebar's right edge to resize it (double-click to reset).
+Visibility and width are remembered in the browser's `localStorage`. On narrow screens the
+sidebar starts hidden and opens over the content.
+
+## Configuration
+
+The gear button in the sidebar opens a read-only view of `.banco/config.yml` (also available at
+`/config`): one card per provider with its state (active, paused, enabled, or disabled), its
+modules (disabled ones struck through), and its config values. Literal values of secret-looking
+keys (`key`, `token`, `secret`, `password`) are redacted; environment variable references such as
+`$GITHUB_TOKEN` are shown along with whether the variable is set. The effective YAML is shown at
+the bottom, with the same redaction.
+
 ## Dashboard
 
 The landing page lists every provider that has at least one non-empty module. Providers and
@@ -62,7 +88,7 @@ when the history is truncated.
 
 ## Search
 
-The **Search →** link (or pressing `/` from any page) opens a full-text search over `notes` and
+The sidebar search field (or pressing `/` from any page) opens a full-text search over `notes` and
 `tasks`, plus repositories matched by name. Document matches are ranked and show a short snippet
 around the first hit and link to the file view; repo matches link to the [git history](#git-history).
 
@@ -72,6 +98,6 @@ The search is also available as a JSON endpoint at `/api/search?q=<query>`.
 
 | Key | Where | Action |
 |---|---|---|
-| `/` | any page | Focus the search box, or open the search page |
+| `/` | any page | Focus the search box (the sidebar field, revealing the sidebar if hidden) |
 | `g` | file view | Toggle the **Go to** popup |
 | `Escape` | file view | Close the **Go to** popup |
