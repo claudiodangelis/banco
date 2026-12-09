@@ -35,6 +35,10 @@ pub enum Commands {
         /// Pretty-print the JSON output
         #[arg(long)]
         pretty: bool,
+        /// Include each sub project's full context, down the whole subtree
+        /// (default: direct sub projects by name only)
+        #[arg(long, short)]
+        recursive: bool,
     },
     /// Manage providers
     Provider {

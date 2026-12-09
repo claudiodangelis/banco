@@ -27,7 +27,7 @@ use clap_complete::generate;
 use cli::{Cli, Commands, ProviderAction, SkillAction};
 use dialoguer::FuzzySelect;
 use module::BrowseItem;
-use context::{ContextOutput, ProviderContext};
+use context::{ContextOutput, ProjectContext, ProviderContext};
 use provider::{Provider, SyncOpts};
 use providers::local::{CheckFindings, LocalProvider};
 use providers::gerrit::GerritProvider;
@@ -367,7 +367,14 @@ fn local_provider(root: &Path) -> LocalProvider {
     LocalProvider::with_disabled(disabled)
 }
 
+/// Context of `root`, listing its direct sub projects by name only.
 pub(crate) fn build_context(root: &Path) -> anyhow::Result<ContextOutput> {
+    build_context_with(root, false)
+}
+
+/// Context of `root`. With `recursive`, each sub project carries its own full
+/// context, built the same way, down the whole subtree.
+pub(crate) fn build_context_with(root: &Path, recursive: bool) -> anyhow::Result<ContextOutput> {
     let local = local_provider(root);
     let project = root.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
     let mut providers = Vec::new();
@@ -386,7 +393,17 @@ pub(crate) fn build_context(root: &Path) -> anyhow::Result<ContextOutput> {
             modules: p.context(root)?,
         });
     }
-    Ok(ContextOutput { project, providers })
+    let projects = projects::children(root)
+        .into_iter()
+        .map(|c| {
+            Ok(if recursive {
+                ProjectContext::Full(build_context_with(&c.path, true)?)
+            } else {
+                ProjectContext::Name { project: c.name }
+            })
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    Ok(ContextOutput { project, providers, projects })
 }
 
 /// Every configured remote provider, paused ones (`enabled: false`) included:
@@ -499,8 +516,8 @@ fn run() -> anyhow::Result<()> {
                 .status()
                 .with_context(|| format!("failed to launch editor '{}'", editor))?;
         }
-        Commands::Context { pretty } => {
-            let output = build_context(&root)?;
+        Commands::Context { pretty, recursive } => {
+            let output = build_context_with(&root, recursive)?;
             let json = if pretty {
                 serde_json::to_string_pretty(&output)?
             } else {
