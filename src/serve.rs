@@ -725,6 +725,7 @@ fn render_tree(root: &Path) -> String {
 
     if modules.is_empty() {
         out.push_str("<p class=\"muted sb-pad\">No modules enabled.</p>");
+        out.push_str(&format!("<nav class=\"tree\">{}</nav>", tree_projects(root)));
         return out;
     }
 
@@ -766,8 +767,33 @@ fn render_tree(root: &Path) -> String {
         }
         out.push_str("</details>");
     }
+    out.push_str(&tree_projects(root));
     out.push_str("</nav>");
     out
+}
+
+/// The `projects/` node: direct sub projects by name. They aren't browsable
+/// here — this server only serves its own project — so entries are plain text
+/// with a hint to run `banco serve` from inside the sub project. Empty when the
+/// project has no sub projects.
+fn tree_projects(root: &Path) -> String {
+    let children = crate::projects::children(root);
+    if children.is_empty() {
+        return String::new();
+    }
+    let leaves: String = children
+        .iter()
+        .map(|c| {
+            format!(
+                "<li><span class=\"t-leaf\" title=\"Run banco serve inside projects/{n}/ to browse it\">{n}</span></li>",
+                n = esc(&c.name),
+            )
+        })
+        .collect();
+    format!(
+        "<details class=\"t-module\" data-tree=\"m:projects\" open><summary><span class=\"t-name\">projects/</span><span class=\"count\">{count}</span></summary><ul>{leaves}</ul><div class=\"t-hint\">Sub projects are separate banco projects: run <code>banco serve</code> inside <code>projects/&lt;name&gt;/</code> to browse one.</div></details>",
+        count = children.len(),
+    )
 }
 
 fn is_closed_status(status: &str) -> bool {
@@ -1059,6 +1085,10 @@ fn safe_md_path(root: &Path, rel: &str) -> Option<PathBuf> {
     if !canonical.starts_with(&root) {
         return None;
     }
+    // Sub projects are separate banco projects, served by their own `banco serve`.
+    if canonical.starts_with(root.join(crate::projects::DIR)) {
+        return None;
+    }
     if !canonical.is_file() {
         return None;
     }
@@ -1252,6 +1282,8 @@ kbd {{ font: 11px/1 var(--mono); color: var(--muted); background: var(--bg); bor
 .tree li a.dim, .tree .t-leaf {{ color: var(--muted); }}
 .tree li a.ext::after {{ content: " ↗"; color: var(--muted); font-size: .75em; }}
 .t-empty {{ margin: 0 0 .1rem 2.2rem; color: var(--muted); font-size: .78rem; font-style: italic; }}
+.t-hint {{ margin: .2rem .5rem .3rem 1.15rem; color: var(--muted); font-size: .76rem; line-height: 1.4; }}
+.t-hint code {{ font: .72rem var(--mono); background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 0 .25rem; }}
 .pill {{ flex: none; font-size: .62rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1.5; padding: 0 .45rem; border: 1px solid currentColor; border-radius: 999px; }}
 .pill.ok {{ color: #22c55e; }}
 .pill.warn {{ color: #eab308; }}
