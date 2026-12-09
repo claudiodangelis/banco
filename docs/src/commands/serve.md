@@ -35,7 +35,7 @@ Every page has a sidebar on the left with:
   grouped by label and bookmarks by group file. Paused providers (`enabled: false`) are flagged.
 - **Sub projects** — when the project has [sub projects](../concepts/projects.md), a `projects/`
   node lists the direct ones by name. They aren't links: the server only serves its own project.
-  Run `banco serve` from inside `projects/<name>/` to browse one.
+  Hovering one shows a reminder to run `banco serve` from inside `projects/<name>/` to browse it.
 
 The tree remembers which nodes are open, highlights the current page, and keeps its scroll
 position across navigation. Drag the sidebar's right edge to resize it (double-click to reset).

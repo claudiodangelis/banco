@@ -773,9 +773,9 @@ fn render_tree(root: &Path) -> String {
 }
 
 /// The `projects/` node: direct sub projects by name. They aren't browsable
-/// here — this server only serves its own project — so entries are plain text
-/// with a hint to run `banco serve` from inside the sub project. Empty when the
-/// project has no sub projects.
+/// here — this server only serves its own project — so entries are plain text,
+/// with a tooltip saying to run `banco serve` from inside the sub project.
+/// Empty when the project has no sub projects.
 fn tree_projects(root: &Path) -> String {
     let children = crate::projects::children(root);
     if children.is_empty() {
@@ -791,7 +791,7 @@ fn tree_projects(root: &Path) -> String {
         })
         .collect();
     format!(
-        "<details class=\"t-module\" data-tree=\"m:projects\" open><summary><span class=\"t-name\">projects/</span><span class=\"count\">{count}</span></summary><ul>{leaves}</ul><div class=\"t-hint\">Sub projects are separate banco projects: run <code>banco serve</code> inside <code>projects/&lt;name&gt;/</code> to browse one.</div></details>",
+        "<details class=\"t-module\" data-tree=\"m:projects\" open><summary><span class=\"t-name\">projects/</span><span class=\"count\">{count}</span></summary><ul>{leaves}</ul></details>",
         count = children.len(),
     )
 }
@@ -1282,8 +1282,6 @@ kbd {{ font: 11px/1 var(--mono); color: var(--muted); background: var(--bg); bor
 .tree li a.dim, .tree .t-leaf {{ color: var(--muted); }}
 .tree li a.ext::after {{ content: " ↗"; color: var(--muted); font-size: .75em; }}
 .t-empty {{ margin: 0 0 .1rem 2.2rem; color: var(--muted); font-size: .78rem; font-style: italic; }}
-.t-hint {{ margin: .2rem .5rem .3rem 1.15rem; color: var(--muted); font-size: .76rem; line-height: 1.4; }}
-.t-hint code {{ font: .72rem var(--mono); background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 0 .25rem; }}
 .pill {{ flex: none; font-size: .62rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1.5; padding: 0 .45rem; border: 1px solid currentColor; border-radius: 999px; }}
 .pill.ok {{ color: #22c55e; }}
 .pill.warn {{ color: #eab308; }}
