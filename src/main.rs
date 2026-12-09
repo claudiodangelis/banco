@@ -2,6 +2,7 @@ mod cli;
 mod config;
 mod context;
 mod module;
+mod projects;
 mod provider;
 mod providers;
 mod search;
@@ -42,6 +43,50 @@ fn parse_labels(raw: &[String]) -> anyhow::Result<HashMap<String, String>> {
                 .ok_or_else(|| anyhow::anyhow!("invalid label '{}': expected key=value", p))
         })
         .collect()
+}
+
+/// Set up a new banco project in `root`, which must exist and be empty:
+/// `.banco/` with a default config, the local modules, `misc/`, and the agent
+/// files. Shared by `banco init` and `banco new project`.
+fn init_project(root: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(root.join(".banco"))?;
+    config::save(root, &config::ProjectConfig {
+        providers: vec![config::ProviderEntry {
+            name: "local".to_string(),
+            alias: None,
+            enabled: true,
+            disabled_modules: Vec::new(),
+            config: std::collections::HashMap::new(),
+            browse: None,
+        }],
+        browse: None,
+    })?;
+    let local = local_provider(root);
+    local.init(root)?;
+    std::fs::create_dir_all(root.join("misc"))?;
+    write_agent_files(root, &local)
+}
+
+/// `banco new project`: create `projects/<name>/` and set it up as a full
+/// banco project. Creating the first sub project also creates `projects/` and
+/// refreshes the parent's BANCO.md so it gains the sub-projects section.
+fn new_project(root: &Path, local: &LocalProvider, name: &str) -> anyhow::Result<std::path::PathBuf> {
+    if !root.join(".banco").is_dir() {
+        anyhow::bail!("not a banco project; run `banco init` first");
+    }
+    projects::validate_name(name)?;
+    let base = root.join(projects::DIR);
+    let first = !base.exists();
+    let dir = base.join(name);
+    if dir.exists() {
+        anyhow::bail!("'{}/{name}' already exists", projects::DIR);
+    }
+    std::fs::create_dir_all(&dir)?;
+    init_project(&dir)?;
+    if first {
+        write_agent_files(root, local)?;
+    }
+    Ok(dir)
 }
 
 fn write_agent_files(root: &Path, local: &LocalProvider) -> anyhow::Result<()> {
@@ -95,6 +140,10 @@ fn print_check_findings(root: &Path, findings: &CheckFindings) {
         let rel = path.strip_prefix(root).unwrap_or(path);
         let suffix = if path.is_dir() { "/" } else { "" };
         eprintln!("extraneous path: {}{}", rel.display(), suffix);
+    }
+    for path in &findings.invalid_projects {
+        let rel = path.strip_prefix(root).unwrap_or(path);
+        eprintln!("not a banco project: {}", rel.display());
     }
 }
 
@@ -380,32 +429,29 @@ fn run() -> anyhow::Result<()> {
                 if !is_empty {
                     anyhow::bail!("directory is not empty");
                 }
-                std::fs::create_dir_all(&banco_dir)?;
-                config::save(&root, &config::ProjectConfig {
-                    providers: vec![config::ProviderEntry {
-                        name: "local".to_string(),
-                        alias: None,
-                        enabled: true,
-                        disabled_modules: Vec::new(),
-                        config: std::collections::HashMap::new(),
-                        browse: None,
-                    }],
-                    browse: None,
-                })?;
-                local.init(&root)?;
-                std::fs::create_dir_all(root.join("misc"))?;
-                write_agent_files(&root, &local)?;
+                init_project(&root)?;
                 println!("Initialized banco in {}", root.display());
             }
         }
+        Commands::New { module, name, labels } if module == "project" => {
+            if !labels.is_empty() {
+                anyhow::bail!("projects take no labels");
+            }
+            let name = match name {
+                Some(n) => n,
+                None => dialoguer::Input::<String>::with_theme(&ColorfulTheme::default())
+                    .with_prompt("Project name")
+                    .interact_text()?,
+            };
+            let dir = new_project(&root, &local, &name)?;
+            let rel = dir.strip_prefix(&root).unwrap_or(&dir);
+            println!("Created project '{}': {}", name, rel.display());
+        }
         Commands::New { module, name, labels } => {
             let m = local.find_module(&module).ok_or_else(|| {
-                let available = local.enabled_cli_names();
-                if available.is_empty() {
-                    anyhow::anyhow!("no modules are enabled for the local provider")
-                } else {
-                    anyhow::anyhow!("unknown module '{}'; available: {}", module, available.join(", "))
-                }
+                let mut available = local.enabled_cli_names();
+                available.push("project".to_string());
+                anyhow::anyhow!("unknown module '{}'; available: {}", module, available.join(", "))
             })?;
 
             let tui_mode = name.is_none() && labels.is_empty();
@@ -621,9 +667,7 @@ fn run() -> anyhow::Result<()> {
         Commands::Check => {
             let findings = local.check(&root)?;
             let config_issues = check_config(&root)?;
-            let clean = findings.extraneous_dirs.is_empty()
-                && findings.extraneous_module_paths.is_empty()
-                && config_issues.is_empty();
+            let clean = findings.is_clean() && config_issues.is_empty();
             if clean {
                 println!("No issues found.");
             } else {

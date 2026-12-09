@@ -14,6 +14,14 @@ use crate::provider::{ConfigParam, Provider};
 pub struct CheckFindings {
     pub extraneous_dirs: Vec<PathBuf>,
     pub extraneous_module_paths: Vec<PathBuf>,
+    /// Entries under `projects/` that aren't banco projects.
+    pub invalid_projects: Vec<PathBuf>,
+}
+
+impl CheckFindings {
+    pub fn is_clean(&self) -> bool {
+        self.extraneous_dirs.is_empty() && self.extraneous_module_paths.is_empty() && self.invalid_projects.is_empty()
+    }
 }
 
 pub struct LocalProvider {
@@ -86,7 +94,7 @@ impl LocalProvider {
         for entry in std::fs::read_dir(root)? {
             let path = entry?.path();
             let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if path.is_dir() && !name.starts_with('.') && name != "misc" && !owned.contains(name) {
+            if path.is_dir() && !name.starts_with('.') && name != "misc" && name != crate::projects::DIR && !owned.contains(name) {
                 extraneous_dirs.push(path);
             }
         }
@@ -116,7 +124,9 @@ impl LocalProvider {
         extraneous_module_paths.sort();
         extraneous_module_paths.dedup();
 
-        Ok(CheckFindings { extraneous_dirs, extraneous_module_paths })
+        let invalid_projects = crate::projects::invalid_entries(root);
+
+        Ok(CheckFindings { extraneous_dirs, extraneous_module_paths, invalid_projects })
     }
 }
 

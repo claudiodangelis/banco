@@ -56,7 +56,7 @@ fn gather_check_details(root: &Path) -> anyhow::Result<CheckDetail> {
     Ok(CheckDetail {
         config_issues,
         extraneous_dirs: findings.extraneous_dirs,
-        extraneous_module_paths: findings.extraneous_module_paths,
+        extraneous_module_paths: findings.extraneous_module_paths.into_iter().chain(findings.invalid_projects).collect(),
     })
 }
 

@@ -18,7 +18,7 @@ pub enum Commands {
     },
     /// Create a new item
     New {
-        /// Module name (note, task)
+        /// What to create: note, task, bookmark, repo, or project (a sub project)
         module: String,
         /// Item name
         #[arg(short = 'n', long)]
