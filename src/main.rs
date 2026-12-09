@@ -651,10 +651,11 @@ fn run() -> anyhow::Result<()> {
                 .or(project_config.browse.as_ref());
             open_browser(url, browse_config)?;
         }
-        Commands::Search { query, module, provider, json, pretty } => {
+        Commands::Search { query, module, provider, json, pretty, recursive } => {
             let filters = search::Filters { modules: module, providers: provider };
-            search::validate(&root, &filters)?;
-            let result = search::search(&root, &query, &filters)?;
+            let scope = if recursive { search::Scope::Tree } else { search::Scope::Children };
+            search::validate(&root, &filters, scope)?;
+            let result = search::search(&root, &query, &filters, scope)?;
             if pretty {
                 println!("{}", serde_json::to_string_pretty(&result)?);
             } else if json {
@@ -663,7 +664,8 @@ fn run() -> anyhow::Result<()> {
                 println!("No matches.");
             } else {
                 for h in &result.hits {
-                    println!("{} · {}  {}  {}", h.provider, h.module, h.title, h.path);
+                    let project = h.project.as_ref().map(|p| format!("[{p}] ")).unwrap_or_default();
+                    println!("{project}{} · {}  {}  {}", h.provider, h.module, h.title, h.path);
                     if !h.snippet.is_empty() {
                         println!("    {}", h.snippet);
                     }

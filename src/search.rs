@@ -3,7 +3,7 @@
 //! match on file name and body, repos match on their directory name.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -16,6 +16,32 @@ pub const MODULES: &[&str] = &["notes", "tasks", "repos"];
 /// Modules whose `.md` files are searched by name and body. Repos are searched
 /// separately by directory name.
 const DOC_MODULES: &[&str] = &["notes", "tasks"];
+
+/// Which projects a search covers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// The project itself only (the web UI, which can't open sub projects).
+    Project,
+    /// The project and its direct sub projects (`banco search`).
+    Children,
+    /// The project and every sub project below it (`banco search -r`).
+    Tree,
+}
+
+/// The projects a search runs over: `None` for the project itself, then each
+/// sub project's path relative to `root` (without `projects/` segments, e.g.
+/// `interviews/techlead`), paired with its directory.
+fn searched_projects(root: &Path, scope: Scope) -> Vec<(Option<String>, PathBuf)> {
+    let mut out = vec![(None, root.to_path_buf())];
+    if scope != Scope::Project {
+        out.extend(
+            crate::projects::descendants(root, scope == Scope::Tree)
+                .into_iter()
+                .map(|(rel, dir)| (Some(rel), dir)),
+        );
+    }
+    out
+}
 
 /// Which modules and providers to keep. An empty list means "all".
 #[derive(Default)]
@@ -36,8 +62,14 @@ impl Filters {
 
 #[derive(Serialize)]
 pub struct SearchHit {
-    /// Path relative to the project root.
+    /// Path relative to the root of the project the search ran in, so hits in
+    /// sub projects start with `projects/<name>/…`.
     pub path: String,
+    /// Sub project the hit comes from, relative to the searched project and
+    /// without `projects/` segments (e.g. `interviews/techlead`). Omitted for
+    /// hits in the searched project itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     pub title: String,
     pub module: String,
     pub provider: String,
@@ -82,14 +114,23 @@ pub fn known_providers(root: &Path) -> BTreeSet<String> {
     known
 }
 
-/// Check that every filter value names a searchable module or a known provider.
-pub fn validate(root: &Path, filters: &Filters) -> anyhow::Result<()> {
+/// Known providers across every project a search covers.
+fn known_providers_in(root: &Path, scope: Scope) -> BTreeSet<String> {
+    searched_projects(root, scope)
+        .iter()
+        .flat_map(|(_, dir)| known_providers(dir))
+        .collect()
+}
+
+/// Check that every filter value names a searchable module or a known provider
+/// (in any project the search covers).
+pub fn validate(root: &Path, filters: &Filters, scope: Scope) -> anyhow::Result<()> {
     for m in &filters.modules {
         if !MODULES.contains(&m.as_str()) {
             anyhow::bail!("unknown module '{m}'; searchable modules: {}", MODULES.join(", "));
         }
     }
-    let known = known_providers(root);
+    let known = known_providers_in(root, scope);
     for p in &filters.providers {
         if !known.contains(p) {
             let list: Vec<&str> = known.iter().map(|s| s.as_str()).collect();
@@ -99,12 +140,13 @@ pub fn validate(root: &Path, filters: &Filters) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Search the project for `query`. An empty query yields no hits (but still
-/// lists every module and provider in the counts).
-pub fn search(root: &Path, query: &str, filters: &Filters) -> anyhow::Result<SearchResult> {
+/// Search the project, and the sub projects `scope` covers, for `query`. An
+/// empty query yields no hits (but still lists every module and provider in
+/// the counts).
+pub fn search(root: &Path, query: &str, filters: &Filters, scope: Scope) -> anyhow::Result<SearchResult> {
     let mut counts = Counts {
         modules: MODULES.iter().map(|m| (m.to_string(), 0)).collect(),
-        providers: known_providers(root).into_iter().map(|p| (p, 0)).collect(),
+        providers: known_providers_in(root, scope).into_iter().map(|p| (p, 0)).collect(),
     };
 
     let needle = query.trim().to_lowercase();
@@ -113,8 +155,20 @@ pub fn search(root: &Path, query: &str, filters: &Filters) -> anyhow::Result<Sea
     }
 
     let mut all = Vec::new();
-    collect_docs(root, &needle, &mut all)?;
-    collect_repos(root, &needle, &mut all);
+    for (project, dir) in searched_projects(root, scope) {
+        let mut hits = Vec::new();
+        collect_docs(&dir, &needle, &mut hits)?;
+        collect_repos(&dir, &needle, &mut hits);
+        if project.is_some() {
+            // Re-root paths at the searched project: `projects/<a>/projects/<b>/…`.
+            let prefix = dir.strip_prefix(root).unwrap_or(&dir).to_string_lossy().replace('\\', "/");
+            for h in &mut hits {
+                h.path = format!("{prefix}/{}", h.path);
+                h.project = project.clone();
+            }
+        }
+        all.extend(hits);
+    }
 
     for h in &all {
         if filters.keeps_provider(&h.provider) {
@@ -129,7 +183,14 @@ pub fn search(root: &Path, query: &str, filters: &Filters) -> anyhow::Result<Sea
         .into_iter()
         .filter(|h| filters.keeps_module(&h.module) && filters.keeps_provider(&h.provider))
         .collect();
-    hits.sort_by(|a, b| a.provider.cmp(&b.provider).then(a.module.cmp(&b.module)).then(a.title.cmp(&b.title)));
+    // The searched project's own hits first (`None`), then by sub project.
+    hits.sort_by(|a, b| {
+        a.project
+            .cmp(&b.project)
+            .then(a.provider.cmp(&b.provider))
+            .then(a.module.cmp(&b.module))
+            .then(a.title.cmp(&b.title))
+    });
 
     Ok(SearchResult { hits, counts })
 }
@@ -173,6 +234,7 @@ fn collect_docs(root: &Path, needle: &str, hits: &mut Vec<SearchHit>) -> anyhow:
 
             hits.push(SearchHit {
                 path: rel,
+                project: None,
                 title,
                 module: module.to_string(),
                 provider,
@@ -207,6 +269,7 @@ fn collect_repos(root: &Path, needle: &str, hits: &mut Vec<SearchHit>) {
             }
             hits.push(SearchHit {
                 path: format!("repos/{provider}/{name}"),
+                project: None,
                 title: name,
                 module: "repos".to_string(),
                 provider: provider.clone(),

@@ -331,8 +331,8 @@ fn handle_search(root: &Path, query: &str) -> Result<String, u16> {
             .collect()
     };
     let filters = crate::search::Filters { modules: list("module"), providers: list("provider") };
-    crate::search::validate(root, &filters).map_err(|_| 400u16)?;
-    let result = crate::search::search(root, &q, &filters).map_err(|_| 500u16)?;
+    crate::search::validate(root, &filters, crate::search::Scope::Project).map_err(|_| 400u16)?;
+    let result = crate::search::search(root, &q, &filters, crate::search::Scope::Project).map_err(|_| 500u16)?;
     serde_json::to_string(&result).map_err(|_| 500u16)
 }
 

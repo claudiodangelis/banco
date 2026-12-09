@@ -83,6 +83,9 @@ pub enum Commands {
         /// Pretty-print the JSON output (implies --json)
         #[arg(long)]
         pretty: bool,
+        /// Search every sub project below this one (default: direct sub projects only)
+        #[arg(long, short)]
+        recursive: bool,
     },
     /// Browse bookmarks with a fuzzy finder and open in the default browser
     Browse,
