@@ -181,6 +181,7 @@ Creates a new item in the given module. Use `-n` for the name and
 ```sh
 banco new note -n "My note" -l "label=meetings"
 banco new task -n "Fix login bug" -l "status=backlog"
+banco new project -n "moderation"   # a sub project: a full banco project under projects/<name>/
 ```
 
 **Do not invent label names or values.** Only use what the context reports.
@@ -211,7 +212,7 @@ comma-separated lists.
 banco search "login bug" --json                  # JSON: hits plus counts per module and provider
 banco search "login bug" -m tasks -p github --json
 ```
-
+{SUB_PROJECTS}
 ---
 
 ## Directory structure

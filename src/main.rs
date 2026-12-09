@@ -91,7 +91,13 @@ fn new_project(root: &Path, local: &LocalProvider, name: &str) -> anyhow::Result
 
 fn write_agent_files(root: &Path, local: &LocalProvider) -> anyhow::Result<()> {
     let descriptions = local.module_descriptions();
+    let sub_projects = if root.join(projects::DIR).is_dir() {
+        include_str!("banco_sub_projects.md")
+    } else {
+        ""
+    };
     let banco_md = include_str!("banco_template.md")
+        .replace("{SUB_PROJECTS}", sub_projects)
         .replace("{DIRECTORY_STRUCTURE}", &descriptions.join("\n\n"));
     std::fs::write(root.join(".banco/BANCO.md"), banco_md)?;
     let agents_path = root.join("AGENTS.md");
