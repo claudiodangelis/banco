@@ -4,7 +4,7 @@ Searches `notes` and `tasks` (by file name and content) and repositories (by nam
 a case-insensitive substring match.
 
 ```sh
-banco search <query> [--module <names>] [--provider <names>] [--json | --pretty]
+banco search <query> [--module <names>] [--provider <names>] [--recursive] [--json | --pretty]
 ```
 
 ```sh
@@ -23,6 +23,7 @@ The same search powers the [web interface](serve.md#search).
 | --- | --- |
 | `--module <names>`, `-m <names>` | Only search these modules: `notes`, `tasks`, `repos`. Comma-separated or repeated. |
 | `--provider <names>`, `-p <names>` | Only search these providers, by name or alias (e.g. `local`, `github`, `gitlab-work`). Comma-separated or repeated. |
+| `--recursive`, `-r` | Search every [sub project](../concepts/projects.md) below this one, not only the direct ones |
 | `--json` | Print the result as minified JSON |
 | `--pretty` | Print the result as pretty-printed JSON (implies `--json`) |
 
@@ -34,7 +35,9 @@ Bookmarks are not searched; use [`browse`](browse.md) to find them.
 ## Output
 
 By default, one line per hit (`provider · module  title  path`), followed by a snippet around
-the first match for notes and tasks. Hits are ordered by provider, module, and title.
+the first match for notes and tasks. Hits from a sub project are prefixed with its path, e.g.
+`[interviews/techlead]`. Hits are ordered by project (the current one first), provider, module,
+and title.
 
 With `--json`, the output is an object with the matching `hits` and the `counts` of hits per
 module and per provider:
@@ -64,3 +67,27 @@ Every searchable module and every known provider appears in `counts`, even with 
 count applies only the *other* filter: with `--module tasks`, the module counts still show how many
 notes and repos matched, while the provider counts only include tasks. This lets you see where the
 matches are before narrowing down.
+
+## Sub projects
+
+When the project has [sub projects](../concepts/projects.md), `banco search` also searches its
+direct sub projects; `--recursive` / `-r` searches every level below. A hit from a sub project
+has a `project` field with the sub project's path (without the `projects/` segments) and a `path`
+relative to the project the search ran in:
+
+```json
+{
+  "path": "projects/interviews/projects/techlead/notes/local/system design.md",
+  "project": "interviews/techlead",
+  "title": "system design",
+  "module": "notes",
+  "provider": "local",
+  "snippet": "",
+  "kind": "doc"
+}
+```
+
+`project` is omitted for hits in the current project. Provider filters (`-p`) apply in every
+searched project, and a provider is known if any searched project knows it.
+
+The web interface searches the current project only, since it doesn't serve sub projects.

@@ -1,0 +1,62 @@
+# Sub projects
+
+A **sub project** is a full banco project living inside another one, under `projects/<name>/`.
+It has its own `.banco/config.yml`, modules, providers, items and agent files, and works on its
+own: you can `cd` into it, move it, or clone it elsewhere, and every command behaves as in any
+other project.
+
+```
+work/
+├── .banco/
+├── notes/
+├── tasks/
+├── misc/
+└── projects/
+    ├── moderation/        ← a banco project
+    └── interviews/        ← a banco project with sub projects of its own
+        └── projects/
+            ├── manager/
+            └── techlead/
+```
+
+Create one with [`banco new project`](../commands/new.md#sub-projects):
+
+```sh
+banco new project -n moderation
+```
+
+`projects/` is created with the first sub project. It is not a module: there is no provider
+level (`projects/<name>/`, not `projects/local/<name>/`), and `disabled_modules` doesn't apply to
+it.
+
+## One level of awareness
+
+A project knows only its **direct** sub projects: `work` knows `moderation` and `interviews`;
+`interviews` knows `manager` and `techlead`. A sub project knows nothing about its parent.
+
+Commands follow the same rule. By default they cover the current project and, where it makes
+sense, its direct sub projects; `--recursive` / `-r` extends them to the whole tree.
+
+| Command | Default | `-r` |
+| --- | --- | --- |
+| [`context`](../commands/context.md#sub-projects) | own items, plus direct sub projects by name | own items, plus each sub project's full context, nested |
+| [`search`](../commands/search.md#sub-projects) | the project and its direct sub projects | every level below |
+
+`new`, `sync`, `check`, `tidy`, `browse` and the dashboard act on the current project only. To
+work with a sub project's items, run banco from inside its directory.
+
+## Configuration
+
+Sub projects don't inherit configuration. Each one has its own `.banco/config.yml`; use
+`$VAR` expansion (e.g. `api_key: $GITHUB_TOKEN`) to share secrets without repeating them.
+
+## Agents
+
+Each sub project gets its own `.banco/BANCO.md`, `AGENTS.md` and `CLAUDE.md`. When a project has
+sub projects, its generated `BANCO.md` includes a section explaining them; it is added when the
+first sub project is created (or on `banco init --update`).
+
+## Web interface
+
+[`banco serve`](../commands/serve.md#sidebar) lists the direct sub projects in the sidebar but
+doesn't serve their files. Run `banco serve` from inside a sub project to browse it.

@@ -33,6 +33,9 @@ Every page has a sidebar on the left with:
   that implements it, then its items, with counts at every level. Tasks are grouped by project
   for remote providers and by status otherwise (done/closed groups start collapsed); notes are
   grouped by label and bookmarks by group file. Paused providers (`enabled: false`) are flagged.
+- **Sub projects** — when the project has [sub projects](../concepts/projects.md), a `projects/`
+  node lists the direct ones by name. They aren't links: the server only serves its own project.
+  Run `banco serve` from inside `projects/<name>/` to browse one.
 
 The tree remembers which nodes are open, highlights the current page, and keeps its scroll
 position across navigation. Drag the sidebar's right edge to resize it (double-click to reset).
@@ -90,7 +93,8 @@ when the history is truncated.
 ## Search
 
 The sidebar search field (or pressing `/` from any page) opens a full-text search over `notes` and
-`tasks`, plus repositories matched by name. It uses the same search as [`banco search`](search.md).
+`tasks`, plus repositories matched by name. It uses the same search as [`banco search`](search.md),
+limited to the current project (sub projects are not searched).
 Document matches show a short snippet around the first hit and link to the file view; repo
 matches link to the [git history](#git-history).
 

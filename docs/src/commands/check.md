@@ -14,8 +14,8 @@ use in scripts or CI pipelines.
 ### Extraneous top-level directories
 
 Any directory at the project root that is not owned by a module (`notes/`, `tasks/`,
-`bookmarks/`, `repos/`) and is not `misc/` or a hidden directory (e.g. `.banco/`, `.git/`) is
-flagged as extraneous.
+`bookmarks/`, `repos/`) and is not `misc/`, `projects/` or a hidden directory (e.g. `.banco/`,
+`.git/`) is flagged as extraneous.
 
 ```
 extraneous directory: archive/
@@ -49,6 +49,19 @@ extraneous path: tasks/local/wip/
 extraneous path: tasks/local/doing/notes.csv
 extraneous path: repos/local/README.md
 ```
+
+### Sub projects
+
+Every entry directly under `projects/` must be a banco project (a directory with a `.banco/`
+inside). Anything else is flagged; hidden entries are ignored:
+
+```
+not a banco project: projects/scratch
+not a banco project: projects/notes.txt
+```
+
+The contents of sub projects are not checked; run `banco check` inside each one. See
+[sub projects](../concepts/projects.md).
 
 ### Provider configuration
 

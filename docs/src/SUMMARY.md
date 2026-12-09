@@ -15,6 +15,7 @@
   - [Bookmarks](concepts/modules/bookmarks.md)
   - [Repos](concepts/modules/repos.md)
 - [Providers](concepts/providers.md)
+- [Sub projects](concepts/projects.md)
 
 # Providers
 
