@@ -82,7 +82,14 @@ fn new_project(root: &Path, local: &LocalProvider, name: &str) -> anyhow::Result
         anyhow::bail!("'{}/{name}' already exists", projects::DIR);
     }
     std::fs::create_dir_all(&dir)?;
-    init_project(&dir)?;
+    if let Err(e) = init_project(&dir) {
+        // Don't leave a half-initialized project behind; `dir` was just created.
+        let _ = std::fs::remove_dir_all(&dir);
+        if first {
+            let _ = std::fs::remove_dir(&base);
+        }
+        return Err(e);
+    }
     if first {
         write_agent_files(root, local)?;
     }
@@ -381,6 +388,10 @@ pub(crate) fn build_context(root: &Path) -> anyhow::Result<ContextOutput> {
 /// Context of `root`. With `recursive`, each sub project carries its own full
 /// context, built the same way, down the whole subtree.
 pub(crate) fn build_context_with(root: &Path, recursive: bool) -> anyhow::Result<ContextOutput> {
+    build_context_in(root, recursive, &mut projects::Visited::new(root))
+}
+
+fn build_context_in(root: &Path, recursive: bool, visited: &mut projects::Visited) -> anyhow::Result<ContextOutput> {
     let local = local_provider(root);
     let project = root.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
     let mut providers = Vec::new();
@@ -399,16 +410,16 @@ pub(crate) fn build_context_with(root: &Path, recursive: bool) -> anyhow::Result
             modules: p.context(root)?,
         });
     }
-    let projects = projects::children(root)
-        .into_iter()
-        .map(|c| {
-            Ok(if recursive {
-                ProjectContext::Full(build_context_with(&c.path, true)?)
-            } else {
-                ProjectContext::Name { project: c.name }
-            })
-        })
-        .collect::<anyhow::Result<Vec<_>>>()?;
+    let mut projects = Vec::new();
+    for c in projects::children(root) {
+        if !recursive {
+            projects.push(ProjectContext::Name { project: c.name });
+        } else if visited.first_visit(&c.path) {
+            let ctx = build_context_in(&c.path, true, visited)
+                .with_context(|| format!("sub project '{}'", c.path.display()))?;
+            projects.push(ProjectContext::Full(ctx));
+        }
+    }
     Ok(ContextOutput { project, providers, projects })
 }
 
@@ -473,8 +484,12 @@ fn run() -> anyhow::Result<()> {
         Commands::New { module, name, labels } => {
             let m = local.find_module(&module).ok_or_else(|| {
                 let mut available = local.enabled_cli_names();
-                available.push("project".to_string());
-                anyhow::anyhow!("unknown module '{}'; available: {}", module, available.join(", "))
+                if available.is_empty() {
+                    anyhow::anyhow!("no modules are enabled for the local provider")
+                } else {
+                    available.push("project".to_string());
+                    anyhow::anyhow!("unknown module '{}'; available: {}", module, available.join(", "))
+                }
             })?;
 
             let tui_mode = name.is_none() && labels.is_empty();

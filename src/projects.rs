@@ -4,6 +4,7 @@
 //! knows its direct children; deeper levels are reached by asking each child
 //! for its own children in turn.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The reserved top-level directory holding sub projects. Not a module: it has
@@ -43,19 +44,43 @@ pub fn children(root: &Path) -> Vec<SubProject> {
 /// when `recursive`. Each entry pairs the project path relative to `root`,
 /// without the `projects/` segments (e.g. `interviews/techlead`), with its
 /// absolute directory. Parents come before their children.
+/// A project reached through a symlink loop (or twice through two symlinks)
+/// is listed once and not descended into again.
 pub fn descendants(root: &Path, recursive: bool) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
-    collect(root, "", recursive, &mut out);
+    let mut visited = Visited::new(root);
+    collect(root, "", recursive, &mut visited, &mut out);
     out
 }
 
-fn collect(root: &Path, prefix: &str, recursive: bool, out: &mut Vec<(String, PathBuf)>) {
+fn collect(root: &Path, prefix: &str, recursive: bool, visited: &mut Visited, out: &mut Vec<(String, PathBuf)>) {
     for child in children(root) {
+        if !visited.first_visit(&child.path) {
+            continue;
+        }
         let rel = if prefix.is_empty() { child.name.clone() } else { format!("{prefix}/{}", child.name) };
         out.push((rel.clone(), child.path.clone()));
         if recursive {
-            collect(&child.path, &rel, true, out);
+            collect(&child.path, &rel, true, visited, out);
         }
+    }
+}
+
+/// Projects already reached during a recursive walk, by canonical path, so a
+/// symlink pointing back up the tree can't make the walk loop forever.
+pub struct Visited(HashSet<PathBuf>);
+
+impl Visited {
+    /// Start a walk at `root`, which counts as visited.
+    pub fn new(root: &Path) -> Self {
+        let mut v = Visited(HashSet::new());
+        v.first_visit(root);
+        v
+    }
+
+    /// Record `dir`; false if it was already visited.
+    pub fn first_visit(&mut self, dir: &Path) -> bool {
+        self.0.insert(dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()))
     }
 }
 
@@ -149,6 +174,19 @@ mod tests {
     fn descendants_one_level_or_whole_tree() {
         let root = fixture();
         assert_eq!(rels(descendants(&root, false)), ["interviews", "moderation"]);
+        assert_eq!(
+            rels(descendants(&root, true)),
+            ["interviews", "interviews/manager", "interviews/techlead", "moderation"]
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_loops_are_walked_once() {
+        let root = fixture();
+        // interviews/projects/loop -> work: a sub project pointing back at the root.
+        std::os::unix::fs::symlink(&root, root.join("projects/interviews/projects/loop")).unwrap();
         assert_eq!(
             rels(descendants(&root, true)),
             ["interviews", "interviews/manager", "interviews/techlead", "moderation"]
