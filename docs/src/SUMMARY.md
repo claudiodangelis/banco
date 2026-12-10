@@ -32,6 +32,7 @@
 - [new](commands/new.md)
 - [template](commands/template.md)
 - [context](commands/context.md)
+- [agent-guide](commands/agent-guide.md)
 - [provider](commands/provider.md)
 - [sync](commands/sync.md)
 - [search](commands/search.md)

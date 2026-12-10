@@ -24,5 +24,5 @@ banco new project -n moderation
 
 The name must be a valid directory name, must not start with `.`, and must not already exist.
 Projects take no labels. Without `-n`, banco prompts for the name. Creating the first sub project
-also creates `projects/` and refreshes the project's `.banco/BANCO.md` with a section about sub
-projects.
+also creates `projects/`; from then on, [`banco agent-guide`](agent-guide.md) includes a section
+about sub projects.

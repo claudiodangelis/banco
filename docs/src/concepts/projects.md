@@ -58,8 +58,8 @@ Sub projects don't inherit configuration. Each one has its own `.banco/config.ym
 ## Agents
 
 Each sub project gets its own `.banco/BANCO.md`, `AGENTS.md` and `CLAUDE.md`. When a project has
-sub projects, its generated `BANCO.md` includes a section explaining them; it is added when the
-first sub project is created (or on `banco init --update`).
+sub projects, [`banco agent-guide`](../commands/agent-guide.md) includes a section explaining
+them. To rewrite `.banco/BANCO.md` in a whole tree at once, run `banco init --update -r`.
 
 ## Web interface
 
