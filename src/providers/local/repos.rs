@@ -24,8 +24,8 @@ impl Module for Repos {
 Local repositories are stored here as directories. \
 Each repository is initialized as a git repository via `git init`. \
 This is a generic place to keep repositories. \
-Note: GitHub, GitLab, and Gerrit providers are coming soon — \
-those may be a better fit for repositories hosted on a remote platform.\
+For repositories hosted on GitHub, GitLab, or Gerrit, \
+the matching provider is a better fit (see Providers).\
 "
         .to_string()
     }
