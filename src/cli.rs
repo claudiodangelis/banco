@@ -15,7 +15,12 @@ pub enum Commands {
         /// Overwrite .banco/BANCO.md in an existing project
         #[arg(long)]
         update: bool,
+        /// With --update, also update every sub project below this one
+        #[arg(long, short, requires = "update")]
+        recursive: bool,
     },
+    /// Print the instructions for AI agents working in this project
+    AgentGuide,
     /// Create a new item
     New {
         /// What to create: note, task, bookmark, repo, or project (a sub project)

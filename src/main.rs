@@ -64,13 +64,13 @@ fn init_project(root: &Path) -> anyhow::Result<()> {
     let local = local_provider(root);
     local.init(root)?;
     std::fs::create_dir_all(root.join("misc"))?;
-    write_agent_files(root, &local)
+    write_agent_files(root)
 }
 
 /// `banco new project`: create `projects/<name>/` and set it up as a full
-/// banco project. Creating the first sub project also creates `projects/` and
-/// refreshes the parent's BANCO.md so it gains the sub-projects section.
-fn new_project(root: &Path, local: &LocalProvider, name: &str) -> anyhow::Result<std::path::PathBuf> {
+/// banco project. The parent's agent guide picks up the sub-projects section
+/// on its own, since `banco agent-guide` checks for `projects/` when it runs.
+fn new_project(root: &Path, name: &str) -> anyhow::Result<std::path::PathBuf> {
     if !root.join(".banco").is_dir() {
         anyhow::bail!("not a banco project; run `banco init` first");
     }
@@ -90,23 +90,29 @@ fn new_project(root: &Path, local: &LocalProvider, name: &str) -> anyhow::Result
         }
         return Err(e);
     }
-    if first {
-        write_agent_files(root, local)?;
-    }
     Ok(dir)
 }
 
-fn write_agent_files(root: &Path, local: &LocalProvider) -> anyhow::Result<()> {
-    let descriptions = local.module_descriptions();
+/// The full agent guide printed by `banco agent-guide`, built for `root` at run
+/// time: the directory structure follows the project's enabled local modules,
+/// and the sub-projects section appears only when `projects/` exists.
+fn agent_guide(root: &Path) -> String {
+    let descriptions = local_provider(root).module_descriptions();
     let sub_projects = if root.join(projects::DIR).is_dir() {
         include_str!("banco_sub_projects.md")
     } else {
         ""
     };
-    let banco_md = include_str!("banco_template.md")
+    include_str!("agent_guide.md")
         .replace("{SUB_PROJECTS}", sub_projects)
-        .replace("{DIRECTORY_STRUCTURE}", &descriptions.join("\n\n"));
-    std::fs::write(root.join(".banco/BANCO.md"), banco_md)?;
+        .replace("{DIRECTORY_STRUCTURE}", &descriptions.join("\n\n"))
+}
+
+/// Write the agent files: `.banco/BANCO.md` is the short, static pointer to
+/// `banco agent-guide` and is always overwritten; `AGENTS.md` and `CLAUDE.md`
+/// are only created when missing, since users edit them.
+fn write_agent_files(root: &Path) -> anyhow::Result<()> {
+    std::fs::write(root.join(".banco/BANCO.md"), include_str!("banco_short.md"))?;
     let agents_path = root.join("AGENTS.md");
     if !agents_path.exists() {
         std::fs::write(&agents_path, "@.banco/BANCO.md\n")?;
@@ -450,14 +456,31 @@ fn run() -> anyhow::Result<()> {
     };
 
     match command {
-        Commands::Init { update } => {
+        Commands::Init { update, recursive } => {
             let banco_dir = root.join(".banco");
             if update {
                 if !banco_dir.exists() {
                     anyhow::bail!("not a banco project; run `banco init` first");
                 }
-                write_agent_files(&root, &local)?;
+                write_agent_files(&root)?;
                 println!("Updated .banco/BANCO.md");
+                if recursive {
+                    // Refresh every sub project below, even if one fails.
+                    let mut failed = 0;
+                    for (rel, dir) in projects::descendants(&root, true) {
+                        let shown = dir.strip_prefix(&root).unwrap_or(&dir).join(".banco/BANCO.md");
+                        match write_agent_files(&dir) {
+                            Ok(()) => println!("Updated {}", shown.display()),
+                            Err(e) => {
+                                failed += 1;
+                                eprintln!("Failed to update sub project '{rel}': {e:#}");
+                            }
+                        }
+                    }
+                    if failed > 0 {
+                        anyhow::bail!("{failed} sub project(s) could not be updated");
+                    }
+                }
             } else {
                 let is_empty = std::fs::read_dir(&root)?.next().is_none();
                 if !is_empty {
@@ -477,7 +500,7 @@ fn run() -> anyhow::Result<()> {
                     .with_prompt("Project name")
                     .interact_text()?,
             };
-            let dir = new_project(&root, &local, &name)?;
+            let dir = new_project(&root, &name)?;
             let rel = dir.strip_prefix(&root).unwrap_or(&dir);
             println!("Created project '{}': {}", name, rel.display());
         }
@@ -536,6 +559,12 @@ fn run() -> anyhow::Result<()> {
                 .arg(&template_path)
                 .status()
                 .with_context(|| format!("failed to launch editor '{}'", editor))?;
+        }
+        Commands::AgentGuide => {
+            if !root.join(".banco").is_dir() {
+                anyhow::bail!("not a banco project; run `banco init` first");
+            }
+            print!("{}", agent_guide(&root));
         }
         Commands::Context { pretty, recursive } => {
             let output = build_context_with(&root, recursive)?;

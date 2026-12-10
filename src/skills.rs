@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 /// A skill bundled into the banco binary. The `SKILL.md` body is embedded at
-/// compile time (like `banco_template.md`) and written out on install.
+/// compile time (like `agent_guide.md`) and written out on install.
 pub struct BundledSkill {
     pub name: &'static str,
     pub skill_md: &'static str,
