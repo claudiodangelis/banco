@@ -123,12 +123,29 @@ always read it before filtering or sorting items.
 Read the context every time before answering questions about the project state
 or before constructing any command. Never assume the state from memory alone.
 
-### 2. Never create or move files directly
+### 2. Create items with `banco new`; move existing ones by the layout
 
 All items (notes, tasks, bookmarks, repositories) **must** be created through
-`banco new`. Never write files or create directories by hand — banco manages
-naming, numbering, and placement automatically. Bypassing banco will corrupt
-the project structure.
+`banco new`. Never create item files by hand — banco manages naming, numbering,
+templates and placement.
+
+Existing **local** items may be moved, renamed or edited by hand, as long as the
+result follows the layout under "Directory structure":
+
+- **Tasks:** change status by moving the file between `backlog/`, `doing/` and
+  `done/`. When renaming, keep the number prefix (`0007 - `): it is the task's
+  identity, and `banco new` relies on it for the next number.
+- **Notes:** rename the file, or retag it by moving it to another label folder
+  under `notes/local/` (create the folder if needed).
+- **Bookmarks:** edit the line in its group file, keeping the
+  `- [name](url)` format; regroup by moving the line to another group file.
+- **Repos:** rename the directory under `repos/local/`.
+
+Never move, rename or create files under a remote provider's directories (e.g.
+`tasks/github/`, `repos/gitlab/`): `banco sync` manages them, and remote
+providers are pull only. Change the item on the remote, then run `banco sync`.
+
+After moving or renaming anything, run `banco check` and fix what it reports.
 
 ### 3. Derive every command from the context
 

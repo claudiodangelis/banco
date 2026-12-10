@@ -9,5 +9,6 @@ Before doing anything in this project:
    project and always matches the installed banco version.
 2. Run `banco context` to get the current project state as JSON.
 
-Never create, move or rename files by hand: create items with `banco new`, using
-only the label names and values reported by `banco context`.
+Create items only with `banco new`, using only the label names and values
+reported by `banco context`. Existing local items may be moved or renamed by
+hand, following the rules in `banco agent-guide`.

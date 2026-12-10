@@ -4,7 +4,7 @@ Banco supports agentic workflows. Upon initialization, three files are created f
 
 - `.banco/BANCO.md` — a short, banco-managed file that points agents to
   [`banco agent-guide`](commands/agent-guide.md) and `banco context`, and states the core rule
-  (never create or move files by hand). It is the same in every project and rewritten by
+  (create items only with `banco new`). It is the same in every project and rewritten by
   `banco init --update`
 - `AGENTS.md` — reads `.banco/BANCO.md` and is meant for user-defined instructions; never
   overwritten by banco
@@ -16,7 +16,10 @@ once, with no file to regenerate. The guide instructs agents to:
 
 - Run `banco context` first to get a JSON snapshot of the project state (providers, modules,
   items, and the labels required to build commands)
-- Always use `banco new` to create items — never write files directly
+- Always use `banco new` to create items — never create item files by hand
+- Move or rename existing local items by hand only following the layout (tasks between status
+  folders keeping their number, notes between label folders, bookmark lines between group
+  files), never touch files synced from remote providers, and run `banco check` afterwards
 - Derive label names and values from the context rather than guessing
 - Use `status` and `tags` metadata on synced provider items to make informed decisions — e.g.
   prioritize open issues, filter by label, skip closed tasks when working on active work
