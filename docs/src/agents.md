@@ -17,6 +17,17 @@ Banco supports agentic workflows. Upon initialization, three files are created f
 - Use `status` and `tags` metadata on synced provider items to make informed decisions — e.g.
   prioritize open issues, filter by label, skip closed tasks when working on active work
 
+## Sub projects
+
+Each [sub project](concepts/projects.md) gets its own `.banco/BANCO.md`, `AGENTS.md` and
+`CLAUDE.md`, so it works standalone. When a project has sub projects, its `.banco/BANCO.md` gains
+a section telling agents to find things below it with `banco search -r`, and to `cd` into a sub
+project and run `banco context` there before working on its items. The section is added when the
+first sub project is created, or on `banco init --update`.
+
+Agents that load `CLAUDE.md` / `AGENTS.md` from parent directories as well (such as Claude Code)
+also pick up the parent projects' instructions when working inside a sub project.
+
 ## Skills
 
 Banco can install agent skills into a project with `banco skills install <agent>`. For the

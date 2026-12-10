@@ -45,6 +45,11 @@ sense, its direct sub projects; `--recursive` / `-r` extends them to the whole t
 `new`, `sync`, `check`, `tidy`, `browse` and the dashboard act on the current project only. To
 work with a sub project's items, run banco from inside its directory.
 
+Entries under `projects/` that aren't banco projects (no `.banco/` inside) are ignored, and
+[`banco check`](../commands/check.md#sub-projects) reports them. A sub project may be a symlink;
+recursive commands follow it but visit each project only once, so a link pointing back up the tree
+can't make them loop.
+
 ## Configuration
 
 Sub projects don't inherit configuration. Each one has its own `.banco/config.yml`; use

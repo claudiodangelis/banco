@@ -20,7 +20,9 @@ banco init
 Overwrites `.banco/BANCO.md` in an existing project with the version built into
 the installed binary. All other project files are left untouched.
 
-Useful after upgrading banco to pick up improvements to the agent instructions.
+Useful after upgrading banco to pick up improvements to the agent instructions. The regenerated
+file includes a section about [sub projects](../concepts/projects.md) only when the project has a
+`projects/` directory.
 
 ```sh
 banco init --update

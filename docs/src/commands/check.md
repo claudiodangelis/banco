@@ -92,4 +92,5 @@ If you need to keep files that are intentionally outside any module, place them 
 
 The same check runs inside the interactive dashboard. The **Status** header shows a green `ok`
 or a red issue count at a glance. Press `d` to open the [check panel](dashboard.md#check-panel),
-a compact overlay that lists the findings without leaving the dashboard.
+a compact overlay that lists the findings without leaving the dashboard. Entries under
+`projects/` that aren't banco projects appear there among the extraneous paths.
