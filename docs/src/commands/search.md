@@ -23,7 +23,7 @@ The same search powers the [web interface](serve.md#search).
 | --- | --- |
 | `--module <names>`, `-m <names>` | Only search these modules: `notes`, `tasks`, `repos`. Comma-separated or repeated. |
 | `--provider <names>`, `-p <names>` | Only search these providers, by name or alias (e.g. `local`, `github`, `gitlab-work`). Comma-separated or repeated. |
-| `--recursive`, `-r` | Search every [sub project](../concepts/projects.md) below this one, not only the direct ones |
+| `--recursive`, `-r` | Also search every [sub project](../concepts/projects.md) below this one, down the whole tree |
 | `--json` | Print the result as minified JSON |
 | `--pretty` | Print the result as pretty-printed JSON (implies `--json`) |
 
@@ -70,8 +70,8 @@ matches are before narrowing down.
 
 ## Sub projects
 
-When the project has [sub projects](../concepts/projects.md), `banco search` also searches its
-direct sub projects; `--recursive` / `-r` searches every level below. A hit from a sub project
+`banco search` covers the current project only. With `--recursive` / `-r`, it also searches every
+[sub project](../concepts/projects.md) below it, at every level. A hit from a sub project
 has a `project` field with the sub project's path (without the `projects/` segments) and a `path`
 relative to the project the search ran in:
 
@@ -90,4 +90,4 @@ relative to the project the search ran in:
 `project` is omitted for hits in the current project. Provider filters (`-p`) apply in every
 searched project, and a provider is known if any searched project knows it.
 
-The web interface searches the current project only, since it doesn't serve sub projects.
+The web interface always searches the current project only (it has no `-r`), since it doesn't serve sub projects.

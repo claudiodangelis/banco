@@ -20,10 +20,8 @@ const DOC_MODULES: &[&str] = &["notes", "tasks"];
 /// Which projects a search covers.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    /// The project itself only (the web UI, which can't open sub projects).
+    /// The project itself only (`banco search`, and the web UI).
     Project,
-    /// The project and its direct sub projects (`banco search`).
-    Children,
     /// The project and every sub project below it (`banco search -r`).
     Tree,
 }
@@ -33,9 +31,9 @@ pub enum Scope {
 /// `interviews/techlead`), paired with its directory.
 fn searched_projects(root: &Path, scope: Scope) -> Vec<(Option<String>, PathBuf)> {
     let mut out = vec![(None, root.to_path_buf())];
-    if scope != Scope::Project {
+    if scope == Scope::Tree {
         out.extend(
-            crate::projects::descendants(root, scope == Scope::Tree)
+            crate::projects::descendants(root, true)
                 .into_iter()
                 .map(|(rel, dir)| (Some(rel), dir)),
         );

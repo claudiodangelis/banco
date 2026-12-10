@@ -34,13 +34,13 @@ it.
 A project knows only its **direct** sub projects: `work` knows `moderation` and `interviews`;
 `interviews` knows `manager` and `techlead`. A sub project knows nothing about its parent.
 
-Commands follow the same rule. By default they cover the current project and, where it makes
-sense, its direct sub projects; `--recursive` / `-r` extends them to the whole tree.
+By default, commands cover the current project only (`context` also lists the direct sub
+projects by name); `--recursive` / `-r` extends `context` and `search` to the whole tree.
 
 | Command | Default | `-r` |
 | --- | --- | --- |
 | [`context`](../commands/context.md#sub-projects) | own items, plus direct sub projects by name | own items, plus each sub project's full context, nested |
-| [`search`](../commands/search.md#sub-projects) | the project and its direct sub projects | every level below |
+| [`search`](../commands/search.md#sub-projects) | the project only | the project and every sub project below it |
 
 `new`, `sync`, `check`, `tidy`, `browse` and the dashboard act on the current project only. To
 work with a sub project's items, run banco from inside its directory.

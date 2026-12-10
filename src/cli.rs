@@ -83,7 +83,8 @@ pub enum Commands {
         /// Pretty-print the JSON output (implies --json)
         #[arg(long)]
         pretty: bool,
-        /// Search every sub project below this one (default: direct sub projects only)
+        /// Also search every sub project below this one, down the whole tree
+        /// (default: this project only)
         #[arg(long, short)]
         recursive: bool,
     },

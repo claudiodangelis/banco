@@ -674,7 +674,7 @@ fn run() -> anyhow::Result<()> {
         }
         Commands::Search { query, module, provider, json, pretty, recursive } => {
             let filters = search::Filters { modules: module, providers: provider };
-            let scope = if recursive { search::Scope::Tree } else { search::Scope::Children };
+            let scope = if recursive { search::Scope::Tree } else { search::Scope::Project };
             search::validate(&root, &filters, scope)?;
             let result = search::search(&root, &query, &filters, scope)?;
             if pretty {
