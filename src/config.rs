@@ -23,12 +23,16 @@ fn default_true() -> bool {
     true
 }
 
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
 #[derive(Deserialize, Serialize, Clone)]
 pub struct ProviderEntry {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alias: Option<String>,
-    #[serde(default = "default_true", skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub enabled: bool,
     /// Modules to turn off for this provider without removing its config.
     /// Omitted (empty) means every module the provider implements is on.
@@ -109,4 +113,49 @@ pub fn save(root: &Path, config: &ProjectConfig) -> anyhow::Result<()> {
     let content = serde_yaml::to_string(config)?;
     std::fs::write(&path, content)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("banco-test-config-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn entry(name: &str, enabled: bool) -> ProviderEntry {
+        ProviderEntry {
+            name: name.to_string(),
+            alias: None,
+            enabled,
+            disabled_modules: Vec::new(),
+            config: HashMap::new(),
+            browse: None,
+        }
+    }
+
+    #[test]
+    fn enabled_round_trips_through_save_and_load() {
+        let dir = tmpdir();
+        let config = ProjectConfig {
+            providers: vec![entry("local", true), entry("github", false)],
+            browse: None,
+        };
+        save(&dir, &config).unwrap();
+
+        let content = std::fs::read_to_string(config_path(&dir)).unwrap();
+        assert_eq!(content.matches("enabled:").count(), 1, "only the disabled entry writes the field:\n{content}");
+        assert!(content.contains("enabled: false"));
+
+        let loaded = load(&dir).unwrap();
+        assert!(loaded.providers[0].enabled);
+        assert!(!loaded.providers[1].enabled);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
