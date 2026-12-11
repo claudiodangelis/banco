@@ -50,6 +50,43 @@ Entries under `projects/` that aren't banco projects (no `.banco/` inside) are i
 recursive commands follow it but visit each project only once, so a link pointing back up the tree
 can't make them loop.
 
+## Projects that only hold sub projects
+
+A project can act as a plain container for its sub projects, with no items of its own. Turn every
+local module off and configure no remote providers:
+
+```yaml
+providers:
+  - name: local
+    enabled: false
+```
+
+`banco init` always creates the module directories, so delete `notes/`, `tasks/`, `bookmarks/`
+and `repos/` once by hand. `banco init --update` doesn't bring them back. What's left is `.banco/`,
+the agent files, `misc/` and `projects/`:
+
+```
+root/
+├── .banco/
+├── misc/
+└── projects/
+    ├── work/
+    └── personal/
+```
+
+In such a project:
+
+- `banco context` reports no providers, only the `projects` list; `-r` adds each sub project's
+  full context.
+- `banco search` finds nothing on its own; use `-r` to search the sub projects.
+- A bare `banco sync` has nothing to do and exits successfully.
+- `banco check` and `banco tidy` report nothing.
+- The dashboard has no modules to show, and doesn't list sub projects yet.
+
+Sub projects don't inherit the container's config, so each one keeps its own modules and
+providers. Agent instructions are the exception: agent tools load `CLAUDE.md` / `AGENTS.md` from
+every directory above the current one, so rules in the container's files apply in every sub project.
+
 ## Configuration
 
 Sub projects don't inherit configuration. Each one has its own `.banco/config.yml`; use

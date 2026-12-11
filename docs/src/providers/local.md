@@ -18,7 +18,8 @@ Any of these modules can be turned off with the top-level
 `disabled_modules: [bookmarks, repos]`. A disabled local module is omitted from `banco context`
 and `banco browse`, and `banco new <module>` will refuse to create items in it. Existing files
 are left untouched. Setting `enabled: false` on the local provider entry turns every local module
-off at once.
+off at once — useful for a
+[project that only holds sub projects](../concepts/projects.md#projects-that-only-hold-sub-projects).
 
 For repositories hosted on GitHub, GitLab or Gerrit, use the matching
 [provider](../concepts/providers.md) instead of `repos/local/`.
