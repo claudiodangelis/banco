@@ -577,8 +577,11 @@ fn run() -> anyhow::Result<()> {
         }
         Commands::Sync { provider, module, pattern, jobs, all } => {
             let providers = remote_providers(&root)?;
-            if providers.is_empty() {
-                anyhow::bail!("no providers configured; run `banco provider add` first");
+            // No remote providers is a valid setup (e.g. a project holding only
+            // sub projects): nothing to do. Naming one still fails below.
+            if providers.is_empty() && provider.is_none() {
+                println!("Nothing to sync: no remote providers configured (add one with `banco provider add`)");
+                return Ok(());
             }
             let paused: HashSet<String> = config::load(&root)?
                 .providers

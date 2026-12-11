@@ -78,7 +78,8 @@ pub struct SearchHit {
 
 /// Hit counts per module and per provider. Each count applies the *other*
 /// filter only, so a filtered-out module still reports how many hits it has.
-/// Every searchable module and every known provider is listed, even at zero.
+/// Every searchable module with a directory on disk and every known provider
+/// is listed, even at zero.
 #[derive(Serialize)]
 pub struct Counts {
     pub modules: BTreeMap<String, usize>,
@@ -91,13 +92,27 @@ pub struct SearchResult {
     pub counts: Counts,
 }
 
-/// Providers that search results can come from: the built-in `local`, every
-/// configured provider (by alias or name), and any provider directory found on
-/// disk under a searchable module (e.g. data left by a removed provider).
+/// Providers that search results can come from: the built-in `local` (unless
+/// it is turned off), every other configured provider (by alias or name), and
+/// any provider directory found on disk under a searchable module (e.g. data
+/// left by a removed provider, or by `local` before it was turned off).
 pub fn known_providers(root: &Path) -> BTreeSet<String> {
-    let mut known = BTreeSet::from(["local".to_string()]);
-    if let Ok(cfg) = config::load(root) {
-        known.extend(cfg.providers.iter().map(|p| p.display_name().to_string()));
+    let mut known = BTreeSet::new();
+    match config::load(root) {
+        Ok(cfg) => {
+            if !cfg.providers.iter().any(|p| p.name == "local" && !p.enabled) {
+                known.insert("local".to_string());
+            }
+            known.extend(
+                cfg.providers
+                    .iter()
+                    .filter(|p| p.name != "local")
+                    .map(|p| p.display_name().to_string()),
+            );
+        }
+        Err(_) => {
+            known.insert("local".to_string());
+        }
     }
     for module in MODULES {
         let entries = std::fs::read_dir(root.join(module)).into_iter().flatten().filter_map(|e| e.ok());
@@ -110,6 +125,18 @@ pub fn known_providers(root: &Path) -> BTreeSet<String> {
         }
     }
     known
+}
+
+/// Searchable modules whose directory exists in at least one project a search
+/// covers. A project with every module off and no module directories (one
+/// that only holds sub projects) lists none.
+fn present_modules_in(root: &Path, scope: Scope) -> Vec<&'static str> {
+    let projects = searched_projects(root, scope);
+    MODULES
+        .iter()
+        .copied()
+        .filter(|m| projects.iter().any(|(_, dir)| dir.join(m).is_dir()))
+        .collect()
 }
 
 /// Known providers across every project a search covers.
@@ -131,6 +158,9 @@ pub fn validate(root: &Path, filters: &Filters, scope: Scope) -> anyhow::Result<
     let known = known_providers_in(root, scope);
     for p in &filters.providers {
         if !known.contains(p) {
+            if known.is_empty() {
+                anyhow::bail!("unknown provider '{p}'; this project has no providers (use -r to search sub projects)");
+            }
             let list: Vec<&str> = known.iter().map(|s| s.as_str()).collect();
             anyhow::bail!("unknown provider '{p}'; known providers: {}", list.join(", "));
         }
@@ -143,7 +173,7 @@ pub fn validate(root: &Path, filters: &Filters, scope: Scope) -> anyhow::Result<
 /// the counts).
 pub fn search(root: &Path, query: &str, filters: &Filters, scope: Scope) -> anyhow::Result<SearchResult> {
     let mut counts = Counts {
-        modules: MODULES.iter().map(|m| (m.to_string(), 0)).collect(),
+        modules: present_modules_in(root, scope).into_iter().map(|m| (m.to_string(), 0)).collect(),
         providers: known_providers_in(root, scope).into_iter().map(|p| (p, 0)).collect(),
     };
 
@@ -309,4 +339,51 @@ fn make_snippet(body: &str, pos: Option<usize>, needle: &str) -> String {
         s.push('…');
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("banco-test-search-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".banco")).unwrap();
+        dir
+    }
+
+    fn keys(map: &BTreeMap<String, usize>) -> Vec<&str> {
+        map.keys().map(|k| k.as_str()).collect()
+    }
+
+    #[test]
+    fn counts_list_only_present_modules_and_enabled_local() {
+        let dir = tmpdir();
+        std::fs::write(dir.join(".banco/config.yml"), "providers:\n  - name: local\n    enabled: false\n").unwrap();
+        let counts = search(&dir, "foo", &Filters::default(), Scope::Project).unwrap().counts;
+        assert!(counts.modules.is_empty());
+        assert!(counts.providers.is_empty());
+
+        // Data left on disk by `local` still shows up.
+        std::fs::create_dir_all(dir.join("notes/local")).unwrap();
+        let counts = search(&dir, "foo", &Filters::default(), Scope::Project).unwrap().counts;
+        assert_eq!(keys(&counts.modules), ["notes"]);
+        assert_eq!(keys(&counts.providers), ["local"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn counts_list_local_by_default() {
+        let dir = tmpdir();
+        for m in MODULES {
+            std::fs::create_dir_all(dir.join(m)).unwrap();
+        }
+        let counts = search(&dir, "", &Filters::default(), Scope::Project).unwrap().counts;
+        assert_eq!(keys(&counts.modules), ["notes", "repos", "tasks"]);
+        assert_eq!(keys(&counts.providers), ["local"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

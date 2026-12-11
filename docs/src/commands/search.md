@@ -63,7 +63,9 @@ module and per provider:
 
 `kind` is `doc` for notes and tasks, and `repo` for repositories.
 
-Every searchable module and every known provider appears in `counts`, even with zero hits. Each
+Every searchable module that has a directory, and every known provider, appears in `counts`, even
+with zero hits. `local` is left out when the local provider is turned off and has no data left on
+disk. Each
 count applies only the *other* filter: with `--module tasks`, the module counts still show how many
 notes and repos matched, while the provider counts only include tasks. This lets you see where the
 matches are before narrowing down.

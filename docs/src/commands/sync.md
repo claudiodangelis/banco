@@ -16,6 +16,10 @@ banco sync <name> --jobs 10                     # clone/fetch up to 10 repos at 
 
 Sync is non-destructive: it never deletes or overwrites existing files.
 
+With no remote providers configured, a bare `banco sync` prints a notice and exits successfully,
+so it is safe to run in any project, including one that only holds sub projects. Naming a provider
+that isn't configured is still an error.
+
 ## Paused providers
 
 A provider configured with `enabled: false` is *paused*: a bare `banco sync` skips it (printing a
