@@ -9,7 +9,7 @@ Each task has a **status**. For the local provider, status maps to a subdirector
 
 | Status     | Directory               |
 | ---------- | ----------------------- |
-| `awaiting` | `tasks/local/backlog/`  |
+| `backlog`  | `tasks/local/backlog/`  |
 | `doing`    | `tasks/local/doing/`    |
 | `done`     | `tasks/local/done/`     |
 
@@ -35,4 +35,4 @@ fields are updated automatically on each `banco sync` without touching the rest 
 
 | Parameter | Type                            | Required | Description     |
 | --------- | ------------------------------- | -------- | --------------- |
-| `status`  | enum: `awaiting`/`doing`/`done` | yes      | Task status     |
+| `status`  | enum: `backlog`/`doing`/`done`  | yes      | Task status     |

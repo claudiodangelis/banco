@@ -1,8 +1,8 @@
 # tidy
 
 Reports module data that the current configuration no longer backs — repositories dropped from a
-provider, task trees whose syncing was turned off, and local items you may want to retire. The
-output is JSON, intended for agents (see the [tidy skill](skills.md#bundled-skills)).
+provider, task trees whose syncing was turned off, and local items you may want to retire — and,
+as a low-priority hint, local modules that are turned on but hold no content. The output is JSON, intended for agents (see the [tidy skill](skills.md#bundled-skills)).
 
 ```sh
 banco tidy [--module <name>] [--pretty]
@@ -21,9 +21,10 @@ content that *was* synced or created but has since become stale because the conf
 | `--module <name>`   | Limit the scan to one module: `repos`, `tasks`, `notes`, `bookmarks` |
 | `--pretty`          | Pretty-print the JSON output                                         |
 
-Local modules (`notes`, `bookmarks`) are only scanned when requested explicitly with `--module`,
-since they have no configuration to compare against — the scan instead surfaces their content for
-your review.
+The content of local `notes` and `bookmarks` is listed only when requested explicitly with
+`--module`, since there is no configuration to compare it against — the scan instead surfaces it
+for your review. Whether a local module is empty ([`unused_modules`](#unused_modules)) is checked
+on every run.
 
 ## Output
 

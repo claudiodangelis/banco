@@ -98,8 +98,8 @@ limited to the current project (sub projects are not searched).
 Document matches show a short snippet around the first hit and link to the file view; repo
 matches link to the [git history](#git-history).
 
-Below the search box, two rows of filter chips list every module and provider with its number of
-hits. Click a chip to turn it off or back on; at least one chip per row stays on. Each row's
+Below the search box, two rows of filter chips list every module that has a directory and every
+known provider, with its number of hits. Click a chip to turn it off or back on; at least one chip per row stays on. Each row's
 counts take the other row's filters into account, so a turned-off module still shows how many
 hits it has. The query and filters are kept in the URL
 (`/search?q=bug&module=tasks,notes&provider=github`), so reloading or bookmarking the page keeps

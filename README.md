@@ -43,7 +43,7 @@ Banco is designed to be driven by an AI agent as naturally as by a human at the 
 
 - `banco context` emits a single JSON snapshot — providers, modules, items, and the exact labels/enum values each module accepts — so an agent always grounds its next command in real project state instead of guessing.
 - `banco init` scaffolds a short `.banco/BANCO.md` and wires it into `AGENTS.md`/`CLAUDE.md`, so any compatible coding agent is told to run `banco agent-guide`. The guide (always read context first, create items only through `banco new`, move existing local items only by the layout) is printed by the installed binary, so it never goes out of date.
-- `banco skills install claude` drops ready-made Claude Code skills (like `tidy`, which finds orphaned data and asks before deleting anything) straight into `.claude/skills/`, turning banco-specific workflows into commands your agent can invoke on its own.
+- `banco skills install claude` drops ready-made Claude Code skills (like `tidy`, which finds orphaned data and unused modules, and asks before deleting anything) straight into `.claude/skills/`, turning banco-specific workflows into commands your agent can invoke on its own.
 
 ## Documentation
 

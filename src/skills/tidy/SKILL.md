@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Find and remove banco module data that is no longer backed by the configuration — repositories dropped from a provider, task trees whose syncing was turned off, and local items the user wants to retire. Use when the user asks to tidy, clean up, prune, or remove outdated/stale/orphaned data, or after they change provider configuration.
+description: Find and remove banco module data that is no longer backed by the configuration — repositories dropped from a provider, task trees whose syncing was turned off, and local items the user wants to retire — and point out local modules that are turned on but empty. Use when the user asks to tidy, clean up, prune, or remove outdated/stale/orphaned data, asks which modules they don't use, or after they change provider configuration.
 ---
 
 # Tidy

@@ -36,4 +36,4 @@ install.
 
 | Skill  | Description |
 | ------ | ----------- |
-| `tidy` | Finds and removes module data the configuration no longer backs, warning about anything that would be lost first. Drives [`banco tidy`](tidy.md). |
+| `tidy` | Finds and removes module data the configuration no longer backs, warning about anything that would be lost first, and asks about local modules that are on but empty. Drives [`banco tidy`](tidy.md). |
