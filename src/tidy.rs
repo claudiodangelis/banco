@@ -25,6 +25,26 @@ pub struct TidyReport {
     /// Whole module directories (`repos/`, `tasks/`, …) no enabled provider
     /// backs anymore — see [`ModuleFinding`].
     pub modules: Vec<ModuleFinding>,
+    /// Local modules that are turned on but hold no content — see
+    /// [`UnusedModuleFinding`]. Low priority, kept apart from stale data.
+    pub unused_modules: Vec<UnusedModuleFinding>,
+}
+
+/// A local module that is turned on but holds no content: `<module>/local/`
+/// is missing or contains only empty directories and blank files (such as the
+/// empty `bookmarks/local/default.md` written at `init`). Not stale data — an
+/// empty module may just not be used yet — so the fix is to turn it off with
+/// `disabled_modules` on the `local` provider, and only if the user wants to.
+#[derive(Serialize)]
+pub struct UnusedModuleFinding {
+    pub module: String,
+    /// Path relative to the project root (`<module>/local`).
+    pub path: String,
+    pub reason: &'static str,
+    /// Whether the `<module>/local` directory exists at all.
+    pub exists: bool,
+    /// Blank files found there (scaffolding, e.g. `default.md`).
+    pub empty_files: usize,
 }
 
 /// A whole module directory (e.g. `repos/`) that no enabled provider backs: the
@@ -523,6 +543,60 @@ fn detect_orphaned_modules(root: &Path, cfg: &config::ProjectConfig, scan: impl 
     findings
 }
 
+/// Whether a directory tree holds any file with non-whitespace content.
+/// Returns that flag and the number of blank files seen. Symlinks are not
+/// followed. A git repo always counts as content (its `.git` files aren't blank).
+fn scan_content(dir: &Path) -> (bool, usize) {
+    let mut empty = 0;
+    for entry in walkdir::WalkDir::new(dir)
+        .min_depth(1)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let blank = match std::fs::read(entry.path()) {
+            Ok(bytes) => bytes.iter().all(|b| b.is_ascii_whitespace()),
+            // Unreadable: assume it matters.
+            Err(_) => false,
+        };
+        if !blank {
+            return (true, empty);
+        }
+        empty += 1;
+    }
+    (false, empty)
+}
+
+/// Local modules that are on for the `local` provider but have no content.
+fn detect_unused_modules(
+    root: &Path,
+    cfg: &config::ProjectConfig,
+    scan: impl Fn(&str) -> bool,
+) -> Vec<UnusedModuleFinding> {
+    const ALL: &[&str] = &["notes", "tasks", "bookmarks", "repos"];
+    let mut findings = Vec::new();
+    for &module in ALL {
+        if !scan(module) || local_module_disabled(cfg, module) {
+            continue;
+        }
+        let dir = root.join(module).join("local");
+        let exists = dir.is_dir();
+        let (has_content, empty_files) = if exists { scan_content(&dir) } else { (false, 0) };
+        if !has_content {
+            findings.push(UnusedModuleFinding {
+                module: module.to_string(),
+                path: rel(root, &dir),
+                reason: "no_local_content",
+                exists,
+                empty_files,
+            });
+        }
+    }
+    findings
+}
+
 /// Build the full stale-data report. When `module` is set, only that module is
 /// scanned (and local modules are included only via this path).
 pub fn report(root: &Path, module: Option<&str>) -> anyhow::Result<TidyReport> {
@@ -548,7 +622,85 @@ pub fn report(root: &Path, module: Option<&str>) -> anyhow::Result<TidyReport> {
         _ => Vec::new(),
     };
 
-    let modules = detect_orphaned_modules(root, &cfg, scan);
+    let modules = detect_orphaned_modules(root, &cfg, &scan);
+    let unused_modules = detect_unused_modules(root, &cfg, &scan);
 
-    Ok(TidyReport { repos, tasks, local, modules })
+    Ok(TidyReport { repos, tasks, local, modules, unused_modules })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("banco-test-tidy-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(root: &Path, rel: &str, content: &str) {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+
+    fn unused(root: &Path, module: Option<&str>) -> Vec<String> {
+        report(root, module)
+            .unwrap()
+            .unused_modules
+            .into_iter()
+            .map(|f| f.module)
+            .collect()
+    }
+
+    #[test]
+    fn unused_modules_treat_blank_scaffolding_as_no_content() {
+        let dir = tmpdir();
+        // Scaffolding only: empty status folders, a blank default.md, an empty label dir.
+        for status in ["backlog", "doing", "done"] {
+            std::fs::create_dir_all(dir.join("tasks/local").join(status)).unwrap();
+        }
+        write(&dir, "bookmarks/local/default.md", "\n  \n");
+        std::fs::create_dir_all(dir.join("notes/local/kb")).unwrap();
+        // repos/local is absent altogether.
+        let report = report(&dir, None).unwrap();
+        let mut found: Vec<_> = report.unused_modules.iter().map(|f| f.module.as_str()).collect();
+        found.sort();
+        assert_eq!(found, ["bookmarks", "notes", "repos", "tasks"]);
+        let bm = report.unused_modules.iter().find(|f| f.module == "bookmarks").unwrap();
+        assert!(bm.exists);
+        assert_eq!(bm.empty_files, 1);
+        assert_eq!(bm.path, "bookmarks/local");
+        let repos = report.unused_modules.iter().find(|f| f.module == "repos").unwrap();
+        assert!(!repos.exists);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn unused_modules_skip_modules_with_content_or_turned_off() {
+        let dir = tmpdir();
+        write(&dir, "notes/local/kb/helix.md", "# Helix\n");
+        write(&dir, "bookmarks/local/default.md", "- [banco](https://example.com)\n");
+        write(&dir, "repos/local/vrf/.git/HEAD", "ref: refs/heads/main\n");
+        write(
+            &dir,
+            ".banco/config.yml",
+            "providers:\n  - name: local\n    disabled_modules: [tasks]\n",
+        );
+        assert!(unused(&dir, None).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn unused_modules_respect_module_filter_and_disabled_local() {
+        let dir = tmpdir();
+        assert_eq!(unused(&dir, Some("notes")), ["notes"]);
+        write(&dir, ".banco/config.yml", "providers:\n  - name: local\n    enabled: false\n");
+        assert!(unused(&dir, None).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

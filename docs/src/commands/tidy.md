@@ -27,7 +27,7 @@ your review.
 
 ## Output
 
-A JSON object with four arrays: `repos`, `tasks`, `local`, and `modules`.
+A JSON object with five arrays: `repos`, `tasks`, `local`, `modules`, and `unused_modules`.
 
 ### repos
 
@@ -129,6 +129,37 @@ is now stale; the per-subtree entries in `repos`/`tasks` still detail what's ins
 or files) — a quick measure of how much is there. As with everything else `tidy` reports,
 removing the directory is your decision; review the `repos`/`tasks` findings (and their git
 safety summaries) before deleting a whole tree.
+
+### unused_modules
+
+Each local module that is **turned on but holds no content**: `<module>/local/` is missing, or
+contains only empty directories and blank files. Blank scaffolding, like the empty
+`bookmarks/local/default.md` written by `banco init`, counts as no content. A module turned off
+for the `local` provider (or with `local` disabled) is never listed. With `--module`, only that
+module is checked.
+
+```json
+{
+  "module": "bookmarks",
+  "path": "bookmarks/local",
+  "reason": "no_local_content",
+  "exists": true,
+  "empty_files": 1
+}
+```
+
+`exists` tells whether the directory is there at all; `empty_files` counts the blank files in it.
+
+This is a low-priority hint, not stale data: an empty module may simply not be used yet (an empty
+task board is normal). If you don't want the module, turn it off by adding it to
+`disabled_modules` on the `local` provider. Deleting the directory doesn't turn it off; banco
+recreates it on the next `banco new`.
+
+```yaml
+providers:
+  - name: local
+    disabled_modules: [bookmarks]
+```
 
 ## Removal is yours
 

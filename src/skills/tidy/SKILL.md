@@ -13,7 +13,7 @@ lost first.**
 ## How it works
 
 Run `banco tidy --pretty` to get a JSON report of stale data. It is
-detection-only — it never deletes. The report has four arrays:
+detection-only — it never deletes. The report has five arrays:
 
 - `repos` — repository directories no longer matching the config (remote, and
   `repos/local` when the repos module is turned off for the local provider)
@@ -23,14 +23,17 @@ detection-only — it never deletes. The report has four arrays:
   `--module notes` or `--module bookmarks`)
 - `modules` — whole module directories (`repos/`, `tasks/`, …) that no enabled
   provider backs anymore
+- `unused_modules` — local modules that are turned on but hold no content
+  (low priority, not stale data; see below)
 
 To review a single module, pass `--module <repos|tasks|notes|bookmarks>`.
 
 ## Workflow
 
 1. Run `banco tidy --pretty`.
-2. If everything is empty, tell the user there is nothing to tidy and stop.
-3. Group the findings by type and present them clearly (see below).
+2. If every array is empty, tell the user there is nothing to tidy and stop.
+3. Group the findings by type and present them clearly (see below). Present
+   stale data first; mention `unused_modules` last, as a separate question.
 4. For each item, state the reason and **what would be lost**.
 5. Ask the user what to remove. Default to keeping anything unsafe.
 6. Remove only what the user confirms — `rm -rf` the reported `path`, or use the
@@ -107,6 +110,26 @@ detailed in the `repos`/`tasks` findings for the same paths. Walk the user
 through those (with their git-safety and open-count warnings) first; only offer
 to remove the whole `module/` directory once everything inside it has been
 accounted for and the user accepts it.
+
+## Unused modules — ask, don't recommend
+
+Each `unused_modules` finding is a local module that is still turned on but whose
+`<module>/local/` directory holds no content: it is missing (`exists: false`), or
+has only empty directories and blank files. `empty_files` counts those blank
+files, such as the empty `bookmarks/local/default.md` that `banco init` creates.
+`reason` is `no_local_content`.
+
+This is not stale data. "Empty" is not "never used": an empty task board is a
+normal state. So **ask** whether the user wants the module at all; don't suggest
+turning it off.
+
+If they don't want it, the fix is to add the module to `disabled_modules` on the
+`local` provider in `.banco/config.yml`. **Don't delete the directory**: banco
+recreates it on the next `banco new`, and removing it does not turn the module
+off. Once the module is off, the user may delete the empty directory if they
+want; it holds nothing. Then run `banco check`.
+
+If they want to keep the module, leave everything as it is.
 
 ## Also check the config itself
 
